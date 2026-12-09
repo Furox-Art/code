@@ -241,7 +241,7 @@ nav[aria-label="Side navigation"] [aria-current], nav[aria-label="Side navigatio
 .astryx-side-nav-section > div:first-child [id$="-title"] { font-size: 12px !important; font-weight: 400 !important; }
 .fl-title, .fl-topleft > .fl-title { font-size: 13px !important; font-weight: 600 !important; }
 .astryx-button { font-size: 13px !important; font-weight: 500 !important; }
-.astryx-button svg, .astryx-icon svg, .astryx-dropdown-menu-item svg, .astryx-side-nav-item svg, .astryx-item svg { width: 16px !important; height: 16px !important; }
+.astryx-button svg:not([width="0"]), .astryx-icon svg:not([width="0"]), .astryx-dropdown-menu-item svg:not([width="0"]), .astryx-side-nav-item svg:not([width="0"]), .astryx-item svg:not([width="0"]) { width: 16px !important; height: 16px !important; }
 .astryx-dropdown-menu-item { font-size: 13px !important; min-height: 32px; }
 .astryx-kbd, .astryx-kbd-key { font-size: 11px !important; font-weight: 400 !important; }
 .astryx-text { font-size: inherit; }
@@ -521,7 +521,7 @@ body:has(button[aria-label="Expand sidebar"]) .fl-main.is-wide .fl-panelbar { pa
 .fl-turn .fl-bad, .fl-turn .fl-neg { color:var(--color-error); }
 .fl-turn .fl-ask { color:var(--color-text-warning, var(--color-text-secondary)); }
 .fl-turn .fl-pos { color:var(--color-success); }
-.fl-turn svg { width:16px; height:16px; flex:none; color:var(--color-text-secondary); }
+.fl-turn svg:not([width="0"]) { width:16px; height:16px; flex:none; color:var(--color-text-secondary); } /* not the 0x0 defs svg inside an Astryx Spinner, which resized draws a second ring */
 .fl-turn .fl-detail { padding:4px 12px 12px 36px; }
 .fl-turn .fl-detail :is(code,pre) { font:12px/16px ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--color-text-primary); background:var(--color-background-surface); }
 .fl-turn .fl-detail button { background:none; border:0; padding:2px 6px; border-radius:6px; }
