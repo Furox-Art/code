@@ -227,7 +227,6 @@ body:has(button[aria-label="Expand sidebar"]) .fl-main > :first-child { padding-
 .fl-mp-btn .fl-mark .fl-mark-badge { display: none; }
 .fl-mp-short { display: none; }
 /* Narrow windows: the mark already says the company, so the closed button drops that word. */
-@media (max-width: 880px) { .fl-mp-long { display: none; } .fl-mp-short { display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } }
 .fl-mp-split { display: flex; min-width: 0; }
 .fl-mp-split > .fl-mp { flex: 1; }
 .fl-mp-rail { display: flex; flex-direction: column; gap: 2px; width: 136px; flex: none; padding: 6px; border-right: 1px solid var(--color-border); overflow-y: auto; max-height: min(400px, calc(100vh - 96px)); }
@@ -266,10 +265,29 @@ nav[aria-label="Side navigation"] p, nav[aria-label="Side navigation"] .astryx-t
    which is not available yet. Without them Send and the mode stay in view. */
 /* One row at every width: the disabled microphone and the effort arrows (the effort menu and Option+T do the same) are hidden, so the footer fits one line. */
 .fl-mic-wrap, .astryx-chat-composer button[aria-label="Lower effort"], .astryx-chat-composer button[aria-label="Raise effort"] { display: none; }
-/* A narrow composer, as at 960px with the panel open: the right-hand controls take a line of their own rather than
-   squeeze +, Skills and Mode to nothing under the spinner. Astryx names no class for the footer or its two halves. */
-.astryx-chat-composer div:has(> div > .fl-plus-btn) { flex-wrap: wrap; row-gap: 4px; column-gap: 4px; }
-.astryx-chat-composer div:has(> div > .fl-plus-btn) > div:last-child { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+/* The composer footer is one row at every width (Astryx names no class for it or its two halves, hence :has). It is a
+   size container, so what gives way depends on the chat column, not on the window: the model name and the worktree
+   label shrink first, then Skills and Effort go into the + menu (FOOT_TIGHT in App.tsx), then the mode keeps only its icon.
+   Hidden labels stay in each button's aria-label and tooltip. */
+.astryx-chat-composer div:has(> div > input[type="file"]) { container: fl-foot / inline-size; flex-wrap: nowrap; column-gap: 4px; }
+.astryx-chat-composer div:has(> div > input[type="file"]) > div { flex-wrap: nowrap; min-width: 0; }
+.astryx-chat-composer div:has(> div > input[type="file"]) > div:last-child { margin-inline-start: auto; justify-content: flex-end; }
+.fl-mp-long { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+@container fl-foot (max-width: 719px) {
+  .wt-workin > span > span:nth-child(n+2) { display: none; }
+  .wt-workin { width: 28px; padding: 0; justify-content: center; }
+  .fl-mp-long { display: none; }
+  .fl-mp-short { display: inline-block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+}
+@container fl-foot (max-width: 519px) { .fl-mp-short { display: none; } }
+@container fl-foot (max-width: 459px) {
+  .astryx-chat-composer button[aria-label="Skills"], .fl-effort { display: none; }
+  .astryx-chat-composer button[aria-label="Undo prettify"], .astryx-chat-composer button[aria-label="Open approvals"] { max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
+}
+@container fl-foot (max-width: 359px) {
+  .fl-mode-btn > span > span:nth-child(2) { display: none; }
+  .fl-mode-btn { width: 28px; padding: 0; justify-content: center; }
+}
 
 /* Mode picker (ADR-126). Autopilot is warm wherever it shows, so it is never on unnoticed. */
 .fl-mode-menu { padding: 4px; }

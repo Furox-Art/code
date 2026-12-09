@@ -51,7 +51,7 @@ import {
   ArchiveBoxIcon,
   Bars3Icon,
   HandRaisedIcon,
-  BoltIcon,
+  BoltIcon, AdjustmentsHorizontalIcon,
   ViewColumnsIcon,
   CommandLineIcon,
   FolderIcon,
@@ -151,6 +151,7 @@ const EFFORTS = [
   { value: 'medium', label: 'Medium' },
   { value: 'high', label: 'High' },
 ]
+const FOOT_TIGHT = 460
 const SUGGESTIONS = [
   { heading: 'Explain this codebase', prompt: 'Explain the structure of this project' },
   { heading: 'Fix a bug', prompt: 'Find and fix the bug in' },
@@ -339,7 +340,8 @@ const PLUS_GROUPS = [
   [{ label: 'Loop', icon: ArrowPathIcon }, { label: 'Plugin', icon: PuzzlePieceIcon }],
   [{ label: 'Save draft…', icon: PencilIcon }, { label: 'Send later…', icon: CalendarIcon }, { label: 'Insert snippet', icon: ScissorsIcon }],
 ]
-function PlusMenu({ onAttach }) {
+// `extra` is what the footer had no room for (Skills and Effort), listed under the usual rows so nothing is lost.
+function PlusMenu({ onAttach, extra = [] }) {
   const [open, setOpen] = useState(false)
   return (
     <Popover placement="top" alignment="start" width={240} label="Add" isOpen={open} onOpenChange={setOpen} content={
@@ -353,6 +355,12 @@ function PlusMenu({ onAttach }) {
               </button>
             ))}
           </VStack>
+        ))}
+        {extra.length > 0 && <Divider />}
+        {extra.map((it) => (
+          <button key={it.label} type="button" className="fl-plus-row" aria-pressed={it.on} onClick={() => { setOpen(false); it.run() }}>
+            <Icon icon={it.icon} size="sm" /><span>{it.label}</span>{it.on && <Icon icon={CheckIcon} size="sm" />}
+          </button>
         ))}
       </VStack>
     }>
@@ -377,7 +385,7 @@ function ModePicker({ value, onChange }) {
         ))}
       </VStack>
     }>
-      {(trigger) => <Button label={`Mode: ${mode.label}`} variant="ghost" size="sm" className={`fl-mode-btn fl-mode-${mode.value}`} icon={<Icon icon={mode.icon} size="sm" />} {...trigger}>{mode.label}</Button>}
+      {(trigger) => <Button label={`Mode: ${mode.label}`} title={`Mode: ${mode.label}`} variant="ghost" size="sm" className={`fl-mode-btn fl-mode-${mode.value}`} icon={<Icon icon={mode.icon} size="sm" />} {...trigger}>{mode.label}</Button>}
     </Popover>
   )
 }
@@ -412,7 +420,7 @@ function EffortPicker({ value, onChange }) {
           </button>
         </VStack>
       }>
-        {(trigger) => <Button label={`Effort: ${EFFORTS[i].label}`} variant="ghost" size="sm" className="fl-effort-btn" {...trigger}>{EFFORTS[i].label}</Button>}
+        {(trigger) => <Button label={`Effort: ${EFFORTS[i].label}`} title={`Effort: ${EFFORTS[i].label}`} variant="ghost" size="sm" className="fl-effort-btn" {...trigger}>{EFFORTS[i].label}</Button>}
       </Popover>
       <Tooltip content="Lower effort (⌥ ⇧ T)"><Button label="Lower effort" variant="ghost" size="sm" isIconOnly className="fl-effort-step" isDisabled={i === 0} icon={<Icon icon={ChevronDownIcon} size="sm" />} onClick={() => step(-1)} /></Tooltip>
       <Tooltip content="Raise effort (⌥ T)"><Button label="Raise effort" variant="ghost" size="sm" isIconOnly className="fl-effort-step" isDisabled={i === EFFORTS.length - 1} icon={<Icon icon={ChevronUpIcon} size="sm" />} onClick={() => step(1)} /></Tooltip>
@@ -729,6 +737,16 @@ function Composer({ agent, value, setValue, onOpenSettings, skillsOpen, setSkill
   const [refused, setRefused] = useState([])
   const [openModel, setOpenModel] = useState(0)
   const picker = useRef(null)
+  // Below this footer width Skills and Effort leave the row for the + menu (the same width as the container query in shell.css).
+  const mark = useRef(null)
+  const [tight, setTight] = useState(false)
+  useEffect(() => {
+    const foot = mark.current?.parentElement?.parentElement
+    if (!foot || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => setTight(foot.clientWidth < FOOT_TIGHT))
+    watch.observe(foot)
+    return () => watch.disconnect()
+  }, [])
   // `/model` opens the picker; `/model nexus` (or a provider's label word, like fireworks) switches to it and its
   // first listed model. Nothing is sent: a command is not a message.
   const switchModel = async (target) => {
@@ -833,7 +851,8 @@ function Composer({ agent, value, setValue, onOpenSettings, skillsOpen, setSkill
       footerActions={
         <>
           <input ref={picker} type="file" multiple hidden onChange={(e) => { attach([...e.target.files]); e.target.value = '' }} />
-          <PlusMenu onAttach={() => picker.current.click()} />
+          <span ref={mark} hidden />
+          <PlusMenu onAttach={() => picker.current.click()} extra={tight ? [{ label: 'Skills', icon: BoltIcon, run: () => setSkillsOpen(true) }, ...EFFORTS.map((e) => ({ label: `Effort: ${e.label}`, icon: AdjustmentsHorizontalIcon, on: e.value === effort.value, run: () => agent.setEffort(e.value) }))] : []} />
           <Button label="Skills" variant="ghost" size="sm" isIconOnly className="fl-plus-btn" icon={<Icon icon={BoltIcon} size="sm" />} onClick={() => setSkillsOpen(!skillsOpen)} />
           <ModePicker value={agent.mode} onChange={agent.setMode} />
           <WorkIn agent={agent} />

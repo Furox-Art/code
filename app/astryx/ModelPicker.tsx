@@ -169,7 +169,7 @@ export function ModelPicker({ label, onChanged, onOpenSettings, openSignal = 0 }
         </div>
       )}
     >
-      <Button label={`Model: ${currentLabel}`} variant="ghost" size="sm" className="fl-mp-btn"
+      <Button label={`Model: ${currentLabel}`} title={`Model: ${currentLabel}`} variant="ghost" size="sm" className="fl-mp-btn"
         icon={status ? <Mark company={current?.company ?? companyOf(status.model, status.active)} kind={current?.kind ?? 'use'} /> : undefined}
         endContent={<ChevronDownIcon width="12" height="12" />}>
         <span className="fl-mp-long">{currentLabel}</span><span className="fl-mp-short">{currentLabel.replace(/^(Claude|Flisk) /, '')}</span>

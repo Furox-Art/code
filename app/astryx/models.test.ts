@@ -273,3 +273,15 @@ test('says when the active model cannot take images', () => {
   expect(visionNote('flisk', 'flisk-wolf-chat')).toContain('Free Flisk models cannot take images')
   expect(visionNote('nexus', 'deepseek-v3')).toContain('may not read images')
 })
+
+test('the composer footer is one row, sized by its own container, and its + menu takes what leaves the row', async () => {
+  const css = await Bun.file(new URL('./shell.css', import.meta.url)).text()
+  const app = await Bun.file(new URL('./App.tsx', import.meta.url)).text()
+  expect(css).toMatch(/div:has\(> div > input\[type="file"\]\) \{ container: fl-foot \/ inline-size; flex-wrap: nowrap;/)
+  expect(css).not.toMatch(/fl-mp-long \{ display: none; \} \.fl-mp-short|row-gap: 4px; column-gap: 4px/)
+  // Skills and Effort leave the row at the width where the + menu starts to list them.
+  const tight = Number(app.match(/const FOOT_TIGHT = (\d+)/)![1])
+  expect(css).toContain(`@container fl-foot (max-width: ${tight - 1}px)`)
+  expect(app).toContain("label: 'Skills'")
+  expect(app).toContain('`Effort: ${e.label}`')
+})
