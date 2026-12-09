@@ -3,7 +3,6 @@
 // ran a command", then "Wrote 3 files", then each call with the command and what it printed.
 import { Fragment, useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -12,13 +11,13 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Timer } from '@astryxdesign/core/Timer'
-import { CheckCircleIcon, CheckIcon, ChevronRightIcon, ClipboardDocumentIcon, CommandLineIcon, MinusIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { planNow, agentState, chainRows, duration, endedOf, foldRuns, commandFailure, pasteable, plural, stepGroups, stepSummary, toolCalls } from '../web/model.js'
+import { CheckIcon, ChevronRightIcon, ClipboardDocumentIcon, CommandLineIcon, MinusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { agentState, attention, duration, endedOf, commandFailure, groupLine, marks, pasteable, planNow, plural, stepGroups, toolCalls } from '../web/model.js'
 
 const SHORT = 8
 const link = (label, onClick, key) => <Button key={key} label={label} variant="ghost" size="sm" onClick={onClick} />
-// Small icon + label button with a tooltip: the command's own actions (Copy, Run in terminal tab, Paste into terminal).
-const s20Action = (label, tip, icon, onClick) => <Button key={label} label={label} tooltip={tip} variant="ghost" size="sm" className="s20-command-btn" icon={<Icon icon={icon} size="sm" />} onClick={onClick}>{label}</Button>
+// Small icon + label button: the command's own actions (Copy, Run in terminal tab, Paste into terminal).
+const s20Action = (label, icon, onClick) => <Button key={label} label={label} variant="ghost" size="sm" className="s20-command-btn" icon={<Icon icon={icon} size="sm" />} onClick={onClick}>{label}</Button>
 const Line = ({ verb, text, call }) => (
   <span className="fl-line">
     <b>{verb}</b>
@@ -34,14 +33,15 @@ export const DOT = { running: 'accent', done: 'success', failed: 'error', 'no-re
 const MARKS = { done: [CheckIcon, 'success', 'Done'], failed: [XMarkIcon, 'error', 'Failed'], 'no-result': [MinusIcon, 'secondary', 'No result'], 'timed-out': [MinusIcon, 'warning', 'Timed out'], interrupted: [MinusIcon, 'warning', 'Interrupted'] }
 export function Mark({ state }) {
   if (state === 'running') return <Spinner size="sm" label="Running" isLabelHidden />
+  if (state === 'todo') return <svg className="fl-hollow" viewBox="0 0 16 16" role="img" aria-label="Not started"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeDasharray="2 2" /></svg>
   const [icon, color, label] = MARKS[state]
   return <Icon icon={icon} size="sm" color={color} label={label} />
 }
 
 // How long it took, or that it still runs. A time the server never sent is not made up.
 export const Took = ({ state, startedAt, ms }) => (
-  <span className="fl-took">
-    {state === 'running' ? <>Running {startedAt ? <Timer startTime={startedAt} /> : null}</> : state === 'no-result' ? 'No result' : ms === undefined ? '' : duration(ms)}
+  <span className="fl-took fl-time">
+    {state === 'running' ? (startedAt ? <Timer startTime={startedAt} /> : null) : state === 'no-result' ? 'No result' : ms === undefined ? '' : duration(ms)}
   </span>
 )
 
@@ -105,21 +105,6 @@ export function Terminal({ command, output, state, folder, about, children }) {
   )
 }
 
-// A raw command: mono, line breaks kept, long words wrapped (never cut), a height cap with Show all, and a copy
-// button in its own column so it never floats over the text.
-export function CommandLine({ text }) {
-  const [open, setOpen] = useState(false)
-  const [done, setDone] = useState(false)
-  const long = text.length > 240 || text.split('\n').length > 5
-  return (
-    <span className="s20-command-box">
-      <code className={`fl-cmd s20-command-text${open ? ' is-open' : ''}`} title={text}>{text}</code>
-      <button type="button" className="s20-command-btn" aria-label="Copy command" onClick={() => navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }, () => {})}>{done ? 'Copied' : 'Copy'}</button>
-      {long && <button type="button" className="s20-command-btn s20-command-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
-    </span>
-  )
-}
-
 const Plain = ({ text }) => <CodeBlock code={text} hasCopyButton isWrapped maxHeight={352} size="sm" width="100%" />
 
 // What one call opens to. A changed file offers the task's diff of it, loaded only when asked.
@@ -129,9 +114,9 @@ function Box({ call, live, folder, onOpen, onPaste, diffOf }) {
   if (call.name === 'Ran') {
     return (
       <Terminal command={call.target} about={call.about} output={call.data} folder={folder} state={call.running ? (live ? 'Running' : 'No result') : endedOf(call.data) === 'timed-out' ? 'Timed out' : endedOf(call.data) === 'interrupted' ? 'Interrupted' : call.status === 'error' ? 'Failed' : 'Done'}>
-        {s20Action('Copy', 'Copy the command to the clipboard', ClipboardDocumentIcon, () => navigator.clipboard.writeText(call.target))}
-        {onPaste && s20Action('Run in terminal tab', 'Show this command in the Terminal panel', CommandLineIcon, () => onOpen('terminal', call.key))}
-        {onPaste && pasteable(call.target) && s20Action('Paste into terminal', 'Type the command into the terminal without running it', CommandLineIcon, () => onPaste(call.target))}
+        {s20Action('Copy', ClipboardDocumentIcon, () => navigator.clipboard.writeText(call.target))}
+        {onPaste && s20Action('Run in terminal tab', CommandLineIcon, () => onOpen('terminal', call.key))}
+        {onPaste && pasteable(call.target) && s20Action('Paste into terminal', CommandLineIcon, () => onPaste(call.target))}
       </Terminal>
     )
   }
@@ -179,69 +164,62 @@ export const Calls = ({ calls, ...on }) =>
     ),
   )
 
-// One action of the chain: a status mark, what it is for in plain words, how long it took, and what plan step it
-// belongs to when that is known. A command's raw line sits under it in mono, wrapped and never cut; it opens to its
-// output. `busy` says this turn works now, so a call with no result yet is running and not lost.
+// The marks of a turn or a group of actions: what needs the person, in words, never behind a click.
+export const Marks = ({ list }) => list.map((m) => <span key={m.text} className={`fl-flag fl-${m.tone}`}>{m.text}</span>)
+
+// One action: a mark, what it is for in plain words (the model's own description of a command, else "Ran <start of
+// it>"), what failed or timed out, and its own time on the right. It opens to the raw command and what it printed, the
+// plan step it ran under, and its own controls. `busy` says this turn works now, so a call with no result is running.
 const stateOf = (call, busy) => (call.running ? (busy ? 'running' : 'no-result') : (call.name === 'Ran' && endedOf(call.data)) || (call.status === 'error' ? 'failed' : 'done'))
-const wordsOf = (call) => (call.name === 'Ran' ? call.about ?? 'Ran a command' : call.name === 'Not done' && call.about ? `Not run: ${call.about}` : `${call.name === 'Not done' ? 'Not run' : call.name} ${call.target}`)
-function Action({ call, busy, step, ...on }) {
+const wordsOf = (call) => (call.name === 'Ran' ? call.about ?? `Ran ${call.target.replace(/\s+/g, ' ').slice(0, 48)}` : call.name === 'Not done' && call.about ? `Not run: ${call.about}` : `${call.name === 'Not done' ? 'Not run' : call.name} ${call.target}`)
+const END = { failed: ['fl-bad', 'Failed'], 'timed-out': ['fl-ask', 'Timed out'], interrupted: ['fl-ask', 'Interrupted'] }
+function Action({ call, busy, step, plan, ...on }) {
   const state = stateOf(call, busy)
   const failedRun = call.status === 'error' && call.name === 'Ran'
+  const [tone, end] = (call.name !== 'Not done' && END[state]) || []
   // The output is built when the row is first opened, not for every closed row: 500 actions stay 500 light rows.
   const [built, build] = useState(failedRun)
   return (
     <li data-call={call.key} className="fl-act-item">
       <Collapsible key={call.status} className="fl-step fl-act" defaultIsOpen={failedRun} onOpenChange={(open) => open && build(true)} trigger={
-        <span className="fl-act-row">
-          <span className="fl-act-mark"><Mark state={state} /></span>
-          <span className="fl-act-body">
-            <span className="fl-line">
-              <span className="fl-act-label">{wordsOf(call)}</span>
-              {call.additions > 0 && <span className="fl-pos">+{call.additions}</span>}
-              {call.deletions > 0 && <span className="fl-neg">-{call.deletions}</span>}
-              {state === 'failed' && call.name !== 'Not done' && <span className="fl-neg">Failed</span>}
-              {(state === 'timed-out' || state === 'interrupted') && <span className="s20-ran-end">{state === 'timed-out' ? 'Timed out' : 'Interrupted'}</span>}
-              {step >= 0 && <span className="fl-elapsed fl-plantag">Step {step + 1}</span>}
-              <Took state={state} startedAt={call.startedAt} ms={call.ms} />
-            </span>
-            {(call.name === 'Ran' || (call.name === 'Not done' && call.about)) && <CommandLine text={call.target} />}
-          </span>
+        <span className="fl-line">
+          <Mark state={state} />
+          <span className="fl-label">{wordsOf(call)}</span>
+          {call.additions > 0 && <span className="fl-pos">+{call.additions}</span>}
+          {call.deletions > 0 && <span className="fl-neg">-{call.deletions}</span>}
+          {end && <span className={`fl-flag ${tone}`}>{end}</span>}
+          <Took state={state} startedAt={call.startedAt} ms={call.ms} />
         </span>
       }>
-        {built && <Box call={call} live={busy} {...on} />}
+        <div className="fl-detail">
+          {step >= 0 && plan?.[step] && <p className="fl-hint">Plan step {step + 1} of {plan.length}: {plan[step].label}</p>}
+          {built && <Box call={call} live={busy} {...on} />}
+        </div>
       </Collapsible>
     </li>
   )
 }
 
-// The thread's work as an ordered chain. While the turn works, every action is its own row in time order and only a
-// long run of one kind folds, with its count and a way to open every row. The action running now is the "Now" row
-// under the thread (`live`), so it is not drawn twice. After the turn, finished steps are one muted line that opens
-// to all of them. What failed, was refused or waits is never under a fold.
-export function Steps({ calls, live, busy, stepOf, ...on }) {
-  const shown = live ? calls.filter((c) => !c.running) : calls
-  const rows = busy ? chainRows(shown) : foldRuns(shown)
-  const item = (c) => <Action key={c.key} call={c} busy={busy} step={stepOf?.(c.key) ?? -1} {...on} />
-  if (!rows.length) return null
+// What a turn did between two things the model said, under ONE line such as "Edited a.js, stopped task +1" with a
+// count and a chevron. It opens to one row per action (and per batch of subagents), each opening to its own detail.
+// Failed, refused, timed-out and waiting actions put a mark on the line, so they show without opening. One action
+// is its own row, with no line above it. `parts` are calls (toolCalls) and `{ agents }` batches, in the order they began.
+export function Steps({ parts, busy, alive, stepOf, plan, ask, run, ...on }) {
+  const item = (p) => (p.agents ? <li key={p.key} className="fl-act-item"><Agents agents={p.agents} alive={alive} run={run} {...on} /></li> : <Action key={p.key} call={p} busy={busy} step={stepOf?.(p.key) ?? -1} plan={plan} {...on} />)
+  const flat = parts.flatMap((p) => p.agents ?? [p])
+  const rows = <ol className="fl-chain" aria-label="Actions, in the order they ran">{parts.map(item)}</ol>
+  if (parts.length === 1) return rows
+  const running = busy && flat.some((p) => p.running || p.status === 'running')
   return (
-    <ol className="fl-chain" aria-label="Actions, in the order they ran">
-      {rows.map((run) =>
-        run.fold && run.calls.length > 1 ? (
-          <li key={run.key}>
-            <Collapsible className="fl-step fl-summary" defaultIsOpen={false} trigger={
-              <span className="fl-line">
-                <span className="fl-line-text">{run.summary ?? stepSummary(run.calls)}</span>
-                <span className="fl-elapsed">Show all {run.calls.length}</span>
-              </span>
-            }>
-              <ol className="fl-nest fl-chain">{run.calls.map(item)}</ol>
-            </Collapsible>
-          </li>
-        ) : (
-          run.calls.map(item)
-        ),
-      )}
-    </ol>
+    <Collapsible className="fl-step fl-group" defaultIsOpen={false} trigger={
+      <span className="fl-line">
+        <Mark state={running ? 'running' : 'done'} />
+        <span className="fl-label">{groupLine(flat, 2, running)}</span>
+        <Marks list={marks(attention(flat, { ask, alive }))} />
+      </span>
+    }>
+      {rows}
+    </Collapsible>
   )
 }
 
@@ -259,43 +237,35 @@ export function reveal(key) {
 
 export const agentCalls = (a) => toolCalls(a.steps)
 
-// Subagents started side by side: one card with their names, how many, how long, and a square for each, which opens
+// Subagents started side by side: one row with their names, how many, how long, and a square for each, which opens
 // the Background tasks tab on this turn's run (`run`). What failed or was refused inside them stays listed under it.
 // `alive` says the thread still works on this turn: without it, an agent with no result is not running.
 export function Agents({ agents, alive, run, ...on }) {
   const rows = agents.map((a) => ({ a, calls: agentCalls(a), state: agentState(a, alive) }))
   const [running, failed, silent] = ['running', 'failed', 'no-result'].map((s) => rows.filter((r) => r.state === s).length)
-  // A time is given only when every start, and for a finished card every end, is known.
+  // A time is given only when every start, and for a finished row every end, is known.
   const began = agents.every((a) => a.startedAt) ? Math.min(...agents.map((a) => a.startedAt)) : 0
   const took = !began ? null : running ? <Timer startTime={began} /> : agents.every((a) => a.endedAt) ? duration(Math.max(...agents.map((a) => a.endedAt)) - began) : null
-  const broken = rows.flatMap(({ a, calls, state }) => [
-    ...(state === 'failed' ? [{ key: `${a.key}-failed`, name: 'Agent', target: a.title, status: 'error', data: a.result }] : []),
-    ...calls.filter((c) => c.status === 'error'),
-  ])
+  const broken = rows.flatMap(({ calls }) => calls.filter((c) => c.status === 'error'))
   const title = agents.map((a) => a.title).join(', ')
   return (
-    <VStack gap={1} hAlign="stretch">
-      <ClickableCard label={`${title}: open in Background tasks`} variant="muted" padding={3} width="100%" className="fl-agents" onClick={() => on.onOpen('parallel', run)}>
-        <HStack gap={3} vAlign="center">
-          <VStack gap={1} hAlign="stretch" className="fl-agents-body">
-            <Text type="label" weight="semibold" maxLines={1}>{title}</Text>
-            <span className="fl-line">
-              <span className="fl-line-text">{[plural(agents.length, 'agent'), failed && `${failed} failed`, silent && `${silent} without a result`].filter(Boolean).join(' · ')}</span>
-              {took && <span className="fl-elapsed">{took}</span>}
-              <span className="fl-dots fl-squares">
-                {rows.map(({ a, calls, state }) => (
-                  <span key={a.key} data-call={a.key} data-steps={calls.map((c) => c.key).join(' ')}>
-                    <StatusDot variant={DOT[state]} isPulsing={state === 'running'} label={`${a.title}: ${state.replace('-', ' ')}`} />
-                  </span>
-                ))}
-              </span>
+    <>
+      <button type="button" className="fl-agents fl-line" aria-label={`${title}: open in Background tasks`} onClick={() => on.onOpen('parallel', run)}>
+        <Mark state={running ? 'running' : failed ? 'failed' : 'done'} />
+        <span className="fl-label">{title}</span>
+        <span className="fl-more">{[plural(agents.length, 'agent'), failed && `${failed} failed`, silent && `${silent} without a result`].filter(Boolean).join(' · ')}</span>
+        <span className="fl-dots fl-squares">
+          {rows.map(({ a, calls, state }) => (
+            <span key={a.key} data-call={a.key} data-steps={calls.map((c) => c.key).join(' ')}>
+              <StatusDot variant={DOT[state]} isPulsing={state === 'running'} label={`${a.title}: ${state.replace('-', ' ')}`} />
             </span>
-          </VStack>
-          <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
-        </HStack>
-      </ClickableCard>
-      {broken.length > 0 && <div className="fl-nest">{broken.map((c) => <Call key={c.key} call={c} {...on} />)}</div>}
-    </VStack>
+          ))}
+        </span>
+        {took && <span className="fl-time">{took}</span>}
+        <Icon icon={ChevronRightIcon} size="sm" color="secondary" />
+      </button>
+      {broken.length > 0 && <ol className="fl-chain">{broken.map((c) => <Action key={c.key} call={c} busy={alive} step={-1} {...on} />)}</ol>}
+    </>
   )
 }
 
@@ -307,9 +277,9 @@ export function Checklist({ items, busy, counts }) {
     <ul className="fl-todo">
       {items.map((i, n) => (
         <li key={i.id} className={i.done ? 'is-done' : n === current ? 'is-now' : ''}>
-          {i.done ? <Icon icon={CheckCircleIcon} size="sm" label="Done" /> : n === current ? <Spinner size="sm" label="In progress" isLabelHidden /> : <i role="img" aria-label="Not started" />}
+          <Mark state={i.done ? 'done' : n === current ? 'running' : 'todo'} />
           <span>{i.label}</span>
-          {counts?.[n] > 0 && <span className="fl-elapsed fl-todo-n">{plural(counts[n], 'action')}</span>}
+          {counts?.[n] > 0 && <span className="fl-time">{plural(counts[n], 'action')}</span>}
         </li>
       ))}
     </ul>

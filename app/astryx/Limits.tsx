@@ -2,14 +2,15 @@
 // Plan limits where people work: a ring in the composer footer and a banner above the composer. The numbers are only
 // what Claude Code reported (rate_limit_event, or its local `/usage` command), as of the time shown; never estimated.
 import { useCallback, useEffect, useState } from 'react'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Icon } from '@astryxdesign/core/Icon'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { Button } from '@astryxdesign/core/Button'
 import { Popover } from '@astryxdesign/core/Popover'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { getUsage } from '../web/api.js'
-import { resetsLong } from '../web/model.js'
+import { bannerShows, resetsLong } from '../web/model.js'
 import { DEMO } from './agent'
 
 const fetchImpl = (url, init = {}) => fetch(url, { ...init, credentials: 'same-origin' })
@@ -100,27 +101,23 @@ export function LimitRing({ limits, onSeeAll }) {
 
 const dismissed = () => { try { return JSON.parse(localStorage.getItem(DISMISS_KEY) ?? '{}') } catch { return {} } }
 
-// Above the composer from 80%. Closing it is remembered per window and level until that window resets.
-export function LimitsBanner({ limits }) {
+// One line above the composer: at 100%, or from 80% while no turn works (the ring already tints and holds the numbers
+// while one does). Closing it is remembered per window and level until that window resets.
+export function LimitsBanner({ limits, busy }) {
   const [gone, setGone] = useState(dismissed)
   const cur = limits.current
   if (!cur) return null
   const mark = (x) => `${x.resetsAt}:${levelOf(x.utilization)}`
-  const show = cur.rows.filter((x) => x.utilization >= 0.8 && gone[x.key] !== mark(x)).sort((a, b) => b.utilization - a.utilization)[0]
+  const show = cur.rows.filter((x) => bannerShows(x.utilization, busy) && gone[x.key] !== mark(x)).sort((a, b) => b.utilization - a.utilization)[0]
   if (!show) return null
-  const full = show.utilization >= 1
   return (
-    <Banner
-      status={full ? 'error' : 'warning'}
-      title={full ? `Usage limit reached · ${show.short}` : `Approaching ${show.short} usage limit`}
-      description={resetsLong(show.resetsAt)}
-      isDismissable
-      onDismiss={() => {
+    <div className="fl-lim-banner" role="status">
+      <span>{show.utilization >= 1 ? `Usage limit reached · ${show.short}` : `Approaching ${show.short} usage limit`} · {resetsLong(show.resetsAt)}</span>
+      <Button label="Dismiss" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={() => {
         const next = { ...dismissed(), [show.key]: mark(show) }
         try { localStorage.setItem(DISMISS_KEY, JSON.stringify(next)) } catch { /* private mode: closed for now only */ }
         setGone(next)
-      }}
-      className="fl-lim-banner"
-    />
+      }} />
+    </div>
   )
 }

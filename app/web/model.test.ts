@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { PREVIEW_MAX, approvalCards, argsSummary, changeSummaryCard, gitPanel, goalCard, plural, sidebarTasks, pickRows, taskListKey, toolLineView, transcriptKey, liveWork, transcriptRows, truncate, undoCard, relativeTime, toolCalls, duration, endedOf, stepGroups, turns, ranCommands, matchPath, parallelRuns, diffSegments, langOf, foldRuns, chainRows, stepSummary, ago, plainText, readableTitle, planNow, commandFailure, resetsLong } from './model.js'
+import { PREVIEW_MAX, approvalCards, argsSummary, changeSummaryCard, gitPanel, goalCard, plural, sidebarTasks, pickRows, taskListKey, toolLineView, transcriptKey, liveWork, transcriptRows, truncate, undoCard, relativeTime, toolCalls, duration, endedOf, stepGroups, turns, ranCommands, matchPath, parallelRuns, diffSegments, langOf, bannerShows, groupLine, liveLine, attention, marks, say, ago, plainText, readableTitle, planNow, commandFailure, resetsLong } from './model.js'
 
 describe('truncate and plural', () => {
   test('cuts with an ellipsis only when longer than max', () => {
@@ -558,11 +558,25 @@ test('a diff keeps the line numbers of the file on each side, and plain words st
   expect([langOf('a/b.mjs'), langOf('README.MD'), langOf('Makefile')]).toEqual(['js', 'md', 'plaintext'])
 })
 
-test('finished steps fold into a line worded from the tools; what failed, was refused or warns stays out of it', () => {
-  const lines = ['Read src/a.js', 'Read src/b.js', 'Ran ls', 'Not done: Bash rm (not approved)', 'Ran make Failed', 'Skill pdf loaded', 'Skill deploy not loaded: it is off', 'web_fetch https://x', 'mcp__docs__search q', 'Not saved to disk: full', 'Updated a.js +1 -1']
-  const runs = foldRuns(toolCalls(lines.map((text, i) => ({ key: `m-${i}`, text })))) as any[]
-  expect(runs.map((r) => [r.fold, r.calls.length])).toEqual([[true, 3], [false, 2], [true, 1], [false, 1], [true, 2], [false, 1], [true, 1]])
-  expect(runs.filter((r) => r.fold).map((r) => stepSummary(r.calls))).toEqual(['Read 2 files, ran a command', 'Loaded the pdf skill', 'Fetched a page, used docs', 'Updated a.js'])
+test('a group line names the first two different things done, "+N" for the rest, and notices are not counted', () => {
+  const calls = (lines: string[]) => toolCalls(lines.map((text, i) => ({ key: `m-${i}`, text })))
+  expect(groupLine(calls(['Updated src/calm-working-thread.js +3', 'TaskStop x', 'Updated other.js +1']))).toBe('Edited calm-working-thread.js, stopped task +1')
+  expect(groupLine(calls(['Ran a', 'Ran b', 'Ran c', 'Read src/a.js']))).toBe('Ran 3 commands, read a.js')
+  expect(groupLine(calls(['Read src/a.js']))).toBe('Read a.js')
+  expect(groupLine(calls(['Explored foo', 'mcp__docs__search q', 'web_fetch https://x.dev/p', 'Skill pdf loaded']))).toBe('Searched for foo, used docs +2')
+  expect(groupLine(calls(['Read a.js', 'Updated b.js +1']), 2, true)).toBe('Reading a.js, editing b.js')
+  expect(groupLine(calls(['Read a.js', 'Not saved to disk: full']))).toBe('Read a.js')
+  expect(say(toolCalls([{ key: 'k', text: 'Workflow' }])[0], true)).toBe('running a workflow')
+})
+
+test('what needs the person is counted once: failed, refused, timed out, notices, a request, silence', () => {
+  const calls = toolCalls([{ key: '1', text: 'Ran make Failed' }, { key: '2', text: 'Not done: Bash rm (not approved)' }, { key: '3', text: 'Ran sleep', detail: 'x\ntimed out' }, { key: '4', text: 'Not saved to disk: full' }, { key: '5', text: 'Read a.js' }])
+  const a = attention(calls, { ask: true, quiet: 80_000 })
+  expect(a.n).toEqual({ failed: 1, 'not-run': 1, 'timed-out': 1, notice: 1 })
+  expect(marks(a, true).map((m) => m.text)).toEqual(['Needs your OK', '1 failed', 'Not run', 'Timed out', '1 notice', 'Quiet 1m 20s'])
+  expect(marks(a).map((m) => m.text)[1]).toBe('Failed')
+  expect(attention([{ kind: 'agent', status: 'running' }, { kind: 'agent', status: 'error' }], { alive: false }).n).toEqual({ 'no-result': 1, failed: 1 })
+  expect(marks(attention([]))).toEqual([])
 })
 
 test('a time is said only when it is known, and a reply is read aloud without its Markdown marks', () => {
@@ -599,20 +613,33 @@ describe('changed-files open state', () => {
   })
 })
 
-test('the live chain: one row per action in order; only a long old run of one kind folds, never a failure', () => {
-  const ran = (i: number, text = `Ran echo ${i}`) => ({ key: `m-${i}`, text, call: `c${i}`, at: 1000 * i, endedAt: 1000 * i + 500, about: `Print ${i}` })
-  const calls = toolCalls(Array.from({ length: 20 }, (_, i) => ran(i)))
-  expect(calls[3]).toMatchObject({ about: 'Print 3', startedAt: 3000, ms: 500 })
-  const rows = chainRows(calls) as any[]
-  // 14 old finished commands fold under one count; the last 6 keep their own rows.
-  expect(rows.map((r) => r.calls.length)).toEqual([14, 1, 1, 1, 1, 1, 1])
-  expect(rows[0]).toMatchObject({ fold: true, summary: 'Ran 14 commands' })
-  const broken = toolCalls([...Array.from({ length: 20 }, (_, i) => ran(i)), { key: 'm-x', text: 'Ran bad Failed', call: 'cx' }]).map((c, i) => (i === 9 ? { ...c, status: 'error' } : c))
-  const split = chainRows(broken) as any[]
-  expect(split.some((r) => r.fold && r.calls.some((c: any) => c.status === 'error'))).toBe(false)
-  expect(split.find((r) => r.calls[0].key === broken[9].key).fold).toBeUndefined()
-  // A short run stays as rows, and a running action is never folded.
-  expect((chainRows(calls.slice(0, 9)) as any[]).every((r) => !r.fold)).toBe(true)
+test('the live line follows the model: a command description, a phrase from the call, what it said, else Thinking', () => {
+  const at = 100_000
+  const rows = (...messages: any[]) => transcriptRows([{ role: 'user', content: 'go', at: 1 }, ...messages])
+  const line = (r: any, now = at) => liveLine(r, now)
+  expect(line(rows())).toEqual({ text: 'Thinking', source: 'thinking' })
+  // 1. a running command says what it is for; several at once: the oldest and "+N", never "Running N actions".
+  const one = { role: 'tool', content: 'Ran sleep 9', call: 'a', about: 'Wait for CI', at: at - 50_000 }
+  expect(line(rows(one))).toEqual({ text: 'Wait for CI', source: 'about' })
+  expect(line(rows(one, { ...one, call: 'b', about: 'Second', at: at - 1000 })).text).toBe('Wait for CI +1')
+  expect(line(rows({ role: 'tool', content: 'Ran ls', call: 'c', at: at - 10 })).text).toBe('Running a command')
+  // A command that ended a moment ago keeps its words for 10s, then a tool phrase takes over until 15s.
+  const done = { role: 'tool', content: 'Ran ls', call: 'c', about: 'List files', detail: 'a', at: at - 12_000, endedAt: at - 11_000 }
+  expect(line(rows(done))).toMatchObject({ text: 'Running a command', source: 'tool' })
+  expect(line(rows({ ...done, at: at - 5000 }))).toEqual({ text: 'List files', source: 'about' })
+  // 2. a phrase from the newest call, while it is fresh.
+  const phrase = (text: string) => line(rows({ role: 'tool', content: text, at: at - 2000 })).text
+  expect([phrase('Read src/a.js'), phrase('Updated src/b.js +1'), phrase('Explored TODO'), phrase('web_fetch https://x.dev/p'), phrase('mcp__docs__list_pages'), phrase('Skill pdf loaded'), phrase('TaskStop x')])
+    .toEqual(['Reading a.js', 'Editing b.js', 'Searching for TODO', 'Fetching x.dev', 'Using docs: list pages', 'Loading the pdf skill', 'Stopping a task'])
+  // 3. what the model said last, when newer than the last call: its first clause, without Markdown, and not a scrap.
+  const old = { role: 'tool', content: 'Read a.js', at: at - 60_000 }
+  expect(line(rows(old, { role: 'assistant', content: 'I will **check** `main` first. Then the rest.' })).text).toBe('I will check main first')
+  expect(line(rows(old, { role: 'assistant', content: 'Ok.' })).text).toBe('Thinking')
+  // Said after a call that just ended: the words win over the call's phrase.
+  expect(line(rows({ role: 'tool', content: 'Read a.js', at: at - 2000 }, { role: 'assistant', content: 'Now the tests, one by one' }))).toEqual({ text: 'Now the tests, one by one', source: 'say' })
+  expect(line(rows({ role: 'assistant', content: 'Reading the config, then the tests' }, old)).text).toBe('Thinking')
+  expect(line(rows(old, { role: 'assistant', content: 'x'.repeat(30) + ' ' + 'y'.repeat(50) })).text.length).toBeLessThanOrEqual(60)
+  for (const r of [rows(), rows(one), rows(old)]) expect(line(r).text).not.toMatch(/^Working$|^Running \d+ actions$/)
 })
 
 test('the last finished command keeps what it was for and its raw line', () => {
@@ -623,20 +650,20 @@ test('the last finished command keeps what it was for and its raw line', () => {
   expect(liveWork(rows).last).toMatchObject({ command: 'sed -i x', about: 'Edit the seed', ms: 3990 })
 })
 
-test('the chain at scale and on old threads: 500 actions fold or list in linear time, and no field is required', () => {
+test('the usage banner shows at 100%, or from 80% when no turn works', () => {
+  expect([[0.79, false], [0.85, true], [0.85, false], [1, true], [0.99, true]].map(([u, busy]) => bannerShows(u, busy))).toEqual([false, false, true, true, false])
+})
+
+test('500 actions: one group line in linear time, and no field is required of an old thread', () => {
   const same = toolCalls(Array.from({ length: 500 }, (_, i) => ({ key: `m-${i}`, text: `Ran echo ${i}`, call: `c${i}` })))
   const start = performance.now()
-  const rows = chainRows(same) as any[]
-  expect(rows.map((r) => r.calls.length)).toEqual([494, 1, 1, 1, 1, 1, 1])
-  // Alternating kinds never fold: every action keeps its own row, in order.
-  const mixed = toolCalls(Array.from({ length: 500 }, (_, i) => ({ key: `m-${i}`, text: i % 2 ? `Ran echo ${i}` : `Read /a/${i}`, call: `c${i}` })))
-  const flat = chainRows(mixed) as any[]
-  expect(flat.map((r) => r.calls[0].key)).toEqual(mixed.map((c) => c.key))
+  expect(groupLine(same)).toBe('Ran 500 commands')
+  expect(attention(same).n).toEqual({})
   expect(performance.now() - start).toBeLessThan(200)
-  // An old saved call has no `about` and no end time: it is still a plain row with no made-up time.
+  // An old saved call has no `about` and no end time: no made-up time.
   expect(same[0].about).toBeUndefined()
   expect(same[0].ms).toBeUndefined()
-  expect(chainRows([])).toEqual([])
+  expect(groupLine([])).toBe('0 notices')
 })
 
 test('every command that runs side by side is listed, longest first', () => {

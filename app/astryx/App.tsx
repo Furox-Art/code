@@ -59,7 +59,7 @@ import {
   CpuChipIcon,
   PencilIcon,
   ChevronDownIcon,
-  ChevronRightIcon, ClockIcon,
+  ClockIcon,
   ChevronUpIcon,
   MicrophoneIcon,
   PaperClipIcon,
@@ -124,10 +124,10 @@ import { createPrettify } from '../web/prettify.js'
 import { describeError } from '../web/dom.js'
 import { escAction, overlayOpen, wireZoom } from '../web/keyboard-wire.js'
 import { mergeDraft } from '../web/task-start.js'
-import { agentState, matchPath, langOf, plural, ranCommands, shellLines, timed, toolCalls, turns, pickRows, readOpen, writeOpen, readableTitle } from '../web/model.js'
+import { agentState, attention, matchPath, langOf, plural, ranCommands, shellLines, timed, toolCalls, turns, pickRows, readOpen, writeOpen, readableTitle } from '../web/model.js'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
-import { agentCalls, Agents, Calls, Checklist, Mark, reveal, Steps, Terminal, Took, usePlanLinks } from './Steps'
-import { useOfferParallel, Working, WorkLine } from './Live'
+import { agentCalls, Calls, Checklist, Mark, reveal, Steps, Terminal, Took, usePlanLinks } from './Steps'
+import { useOfferParallel, WorkLine } from './Live'
 import { topbarItems } from './topbar'
 import { useTopbarFit } from './TopbarFit'
 import { BranchChip, FolderChip, WorkIn } from './WorkIn'
@@ -169,15 +169,6 @@ function groupByProject(tasks, fallback) {
 }
 
 const Spacer = () => <StackItem size="fill" />
-
-function Delta({ added, removed }) {
-  return (
-    <HStack gap={1.5} vAlign="center">
-      <Text type="supporting" className="fl-pos">{added}</Text>
-      {removed != null && <Text type="supporting" className="fl-neg">{removed}</Text>}
-    </HStack>
-  )
-}
 
 function TaskItem({ task, picked, menu, onPick, onRename, onMenu }) {
   return (
@@ -361,7 +352,7 @@ function PlusMenu({ onAttach }) {
   )
 }
 
-// Co-pilot or Autopilot (ADR-126). Autopilot is drawn warm, so it is never on unnoticed.
+// Co-pilot or Autopilot (ADR-126). Both chips are drawn neutral; the mode is named on the chip.
 function ModePicker({ value, onChange }) {
   const [open, setOpen] = useState(false)
   const mode = MODES.find((m) => m.value === value) ?? MODES[0]
@@ -434,19 +425,20 @@ function FollowOwnMessage({ id }) {
   return null
 }
 
-// Neighbouring tool groups become one call list, and subagents started by one reply one card.
+// Everything done between two things the model said is one row of parts, in the order it began: calls, and batches of
+// subagents started by one reply. A part is a call (toolCalls) or `{ agents }`.
 function threadRows(rows) {
   const out = []
   for (const row of rows) {
-    if (row.kind === 'agent') {
-      if (out.at(-1)?.kind === 'agents' && out.at(-1).agents[0].batch === row.batch) out.at(-1).agents.push(row)
-      else out.push({ kind: 'agents', key: row.key, agents: [row] })
-    } else if (row.kind !== 'group') out.push(row)
-    else {
-      const calls = toolCalls(row.items, row.verb)
-      if (out.at(-1)?.kind === 'tools') out.at(-1).calls.push(...calls)
-      else out.push({ kind: 'tools', key: row.key, calls })
+    if (row.kind !== 'agent' && row.kind !== 'group') {
+      out.push(row)
+      continue
     }
+    if (out.at(-1)?.kind !== 'tools') out.push({ kind: 'tools', key: row.key, parts: [] })
+    const { parts } = out.at(-1)
+    if (row.kind === 'group') parts.push(...toolCalls(row.items, row.verb))
+    else if (parts.at(-1)?.agents?.[0].batch === row.batch) parts.at(-1).agents.push(row)
+    else parts.push({ key: row.key, agents: [row] })
   }
   return out
 }
@@ -490,13 +482,39 @@ function Announcer({ agent }) {
     items.current = queued
     if (ended || sentNow) requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) document.querySelector('.fl-chat [contenteditable="true"], .fl-chat textarea')?.focus() })
   }, [running, queued])
-  const m = liveMessage({ running, notice: agent.notice, waiting, title: agent.active?.title })
+  // A command that fails while the turn works is announced once, firmly.
+  const failed = useMemo(() => {
+    const last = turns(agent.rows).at(-1)
+    return last ? attention(threadRows(last.work).flatMap((r) => r.parts ?? []).flatMap((p) => p.agents ?? [p])).n.failed ?? 0 : 0
+  }, [agent.rows])
+  const [failMsg, setFailMsg] = useState('')
+  const failedBefore = useRef(failed)
+  useEffect(() => {
+    if (running && failed > failedBefore.current) {
+      setFailMsg('An action failed.')
+      const t = setTimeout(() => setFailMsg(''), 5000)
+      failedBefore.current = failed
+      return () => clearTimeout(t)
+    }
+    failedBefore.current = failed
+  }, [failed, running])
+  const m = liveMessage({ running, notice: agent.notice, waiting, failed: failMsg, title: agent.active?.title })
   return (
     <>
       <div className="fl-sr" role="status" aria-live="polite" aria-atomic="true">{m.urgent ? '' : m.text || done}</div>
       <div className="fl-sr" role="alert" aria-live="assertive" aria-atomic="true">{m.urgent ? m.text : ''}</div>
     </>
   )
+}
+
+// Escape in the detail of an open row closes it and puts focus back on its trigger.
+const escapeRow = (e) => {
+  if (e.key !== 'Escape') return
+  const trigger = e.target.closest?.('.fl-detail')?.parentElement?.parentElement?.previousElementSibling
+  if (trigger?.getAttribute?.('aria-expanded') !== 'true') return
+  e.stopPropagation()
+  trigger.click()
+  trigger.focus()
 }
 
 function Thread({ agent, onOpen, onPaste }) {
@@ -528,9 +546,7 @@ function Thread({ agent, onOpen, onPaste }) {
     )
   }
   // `foot` is the row of actions under a reply; the person's own message always carries one, shown on hover.
-  const show = (row, { live = false, alive = false, running = false, busy: working = false, run, foot } = {}) => {
-    if (row.kind === 'agents') return <Agents key={row.key} agents={row.agents} {...on} live={live} alive={alive} run={run} />
-    if (row.kind === 'tools') return <div key={row.key}><Steps calls={row.calls} {...on} live={live} busy={working} stepOf={links.stepOf} /></div>
+  const show = (row, { running = false, foot } = {}) => {
     if (row.role === 'notice') return <ChatSystemMessage key={row.key}>{row.text}</ChatSystemMessage>
     if (row.role === 'assistant' && /^Interrupted: /.test(row.text)) {
       // A closed-app notice is a system line, not the assistant's words; once the task runs again it no longer holds.
@@ -570,58 +586,62 @@ function Thread({ agent, onOpen, onPaste }) {
         return (
           <Fragment key={turn.key}>
             {turn.ask && show(turn.ask, { running: isLast && busy })}
-            {/* A subagent keeps running while its command waits for approval. */}
             {(() => {
               const rows = threadRows(turn.work)
-              const one = (row) => show(row, { live: isLast && busy && !waiting, busy: isLast && busy, alive: isLast && agent.working, run: turn.key })
-              // While the turn works, every row folds under one "Working…" line (closed until clicked); the Now row below says what runs.
-              const older = isLast && busy ? rows : []
-              if (older.length < 1) return rows.map(one)
+              const live = isLast && busy
+              const inside = rows.filter((r) => r.kind === 'tools' || (r.role === 'assistant' && !/^Interrupted: /.test(r.text)))
+              const calls = inside.flatMap((r) => (r.parts ?? []).flatMap((p) => p.agents ?? [p]))
+              const plan = isLast ? agent.goal?.checklist ?? [] : []
+              const files = isLast && agent.changes && !agent.changes.empty ? agent.changes : null
+              const lead = rows.filter((r) => !inside.includes(r)).map((r) => show(r))
+              if (!calls.length && !live && !files && !plan.length) return <>{lead}{inside.map((r) => show(r))}</>
               const key = `work:${turn.key}`
+              const ask = live && !!waiting
+              const alive = isLast && agent.working
+              const lastGroup = inside.findLast((r) => r.kind === 'tools')
               return (
-                <>
-                  <Collapsible className="fl-step fl-working-fold" isOpen={opened[key] === true} onOpenChange={() => flip(key)} trigger={
-                    <WorkLine rows={agent.rows} />
+                <>{lead}<div className={`fl-turnwrap${files && !live ? ' has-undo' : ''}`} key={key}>
+                  <Collapsible className="fl-turn" isOpen={opened[key] === true} onOpenChange={() => flip(key)} onKeyDown={escapeRow} trigger={
+                    <WorkLine rows={agent.rows} parts={calls} ask={ask} alive={alive} lost={isLast && agent.lost} busy={live} ms={turn.ms} />
                   }>
-                    {opened[key] === true && <VStack gap={1} hAlign="stretch">{older.map(one)}<Working rows={agent.rows} /></VStack>}
+                    {inside.map((r) => r.kind === 'tools'
+                      ? <Steps key={r.key} parts={r.parts} busy={live} alive={alive} stepOf={links.stepOf} plan={plan} ask={ask && r === lastGroup} run={turn.key} {...on} />
+                      : <div key={r.key} className="fl-say" data-call={r.key}><Markdown density="compact">{r.text}</Markdown>{r.pinned && actions(r, r.text)}</div>)}
+                    {plan.length > 0 && (
+                      <Collapsible className="fl-step" isOpen={opened.plan === true} onOpenChange={() => flip('plan')} trigger={
+                        <span className="fl-line"><Mark state={plan.every((i) => i.done) ? 'done' : 'todo'} /><span className="fl-label">Plan</span><span className="fl-time">{plan.filter((i) => i.done).length} of {plan.length} done</span></span>
+                      }>
+                        <div className="fl-detail"><Checklist items={plan} busy={busy} counts={links.counts} /></div>
+                      </Collapsible>
+                    )}
+                    {files && (
+                      <Collapsible className="fl-step" isOpen={opened[''] === true} onOpenChange={() => flip('')} trigger={
+                        <span className="fl-line"><Icon icon={DocumentTextIcon} size="sm" /><span className="fl-label">{files.title}</span><span className="fl-pos">{files.stat.split(' ')[0]}</span><span className="fl-neg">{files.stat.split(' ')[1]}</span></span>
+                      }>
+                        <div className="fl-detail"><Button label="Undo" variant="ghost" size="sm" icon={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={agent.onUndo} /></div>
+                        {files.files.map((f) => (
+                          <Collapsible key={f.path} className="fl-step fl-in" isOpen={opened[f.path] === true} onOpenChange={() => flip(f.path)} trigger={
+                            <span className="fl-line">
+                              <Icon icon={DocumentTextIcon} size="sm" />
+                              <span className="fl-label">{f.path.startsWith('/') ? `…/${f.path.split('/').slice(-3).join('/')}` : f.path}</span>
+                              <span className="fl-pos">+{f.added}</span><span className="fl-neg">-{f.removed}</span>
+                            </span>
+                          }>
+                            {opened[f.path] === true && <div className="fl-detail"><Diff agent={agent} path={f.path} stat={f.stat} /><Button label="Open file" variant="ghost" size="sm" onClick={() => onOpen('files', f.path)} /></div>}
+                          </Collapsible>
+                        ))}
+                      </Collapsible>
+                    )}
                   </Collapsible>
-                </>
+                  {files && !live && <Button label="Undo" variant="ghost" size="sm" className="fl-undo" onClick={agent.onUndo} />}
+                </div></>
               )
             })()}
             {turn.answer.map((row) => show(row, { foot: row === reply ? actions(row, text, { ms: turn.ms }) : undefined }))}
           </Fragment>
         )
       })}
-      {agent.changes && !agent.changes.empty && (
-        <ChatMessage sender="assistant">
-          <Card variant="muted" padding={0} width="100%" className="fl-changes">
-            <Item
-              density="compact"
-              label={<HStack gap={2} vAlign="center"><Icon icon={opened[''] ? ChevronDownIcon : ChevronRightIcon} size="sm" /><Text type="label" weight="semibold">{agent.changes.title}</Text><Delta added={agent.changes.stat.split(' ')[0]} removed={agent.changes.stat.split(' ')[1]} /></HStack>}
-              onClick={() => flip('')}
-              endContent={<Button label="Undo" variant="ghost" size="sm" className="fl-undo" endContent={<Icon icon={ArrowUturnLeftIcon} size="sm" />} onClick={(e) => { e?.stopPropagation?.(); agent.onUndo() }} />}
-            />
-            {opened[''] && <Divider />}
-            {opened[''] && agent.changes.files.map((f) => (
-              <Collapsible key={f.path} className="fl-step" isOpen={opened[f.path] === true} onOpenChange={() => flip(f.path)} trigger={
-                <span className="fl-line" title={f.path}>
-                  <FileMark path={f.path} />
-                  <span className="fl-line-text">{f.path.startsWith('/') ? `…/${f.path.split('/').slice(-3).join('/')}` : f.path}</span>
-                  <Delta added={`+${f.added}`} removed={`-${f.removed}`} />
-                </span>
-              }>
-                {opened[f.path] === true && <VStack gap={1} hAlign="stretch"><Diff agent={agent} path={f.path} stat={f.stat} /><HStack><Button label="Open file" variant="ghost" size="sm" onClick={() => onOpen('files', f.path)} /></HStack></VStack>}
-              </Collapsible>
-            ))}
-          </Card>
-        </ChatMessage>
-      )}
-      {/* Thread tail, always in this order: actions, files changed, plan, undo notice, then waiting or working. */}
-      {all.length > 0 && agent.goal?.checklist.length > 0 && (
-        <Card variant="muted" padding={3} width="100%" className="fl-plan s20-files-plan">
-          <Checklist items={agent.goal.checklist} busy={busy} counts={links.counts} />
-        </Card>
-      )}
+      {/* Thread tail: the undo notice, then what waits for the person. The plan and the changed files are rows of the last turn. */}
       {agent.undo && <ChatSystemMessage>{agent.undo.title}{agent.undo.reason ? `: ${agent.undo.reason}` : ''}{(agent.undo.skipped ?? []).slice(0, 20).map((k) => ` ${k.path} (${k.reason}).`)}</ChatSystemMessage>}
       {waiting ? (
         <VStack gap={1} hAlign="stretch" className="s20-waiting">
@@ -631,9 +651,7 @@ function Thread({ agent, onOpen, onPaste }) {
           {/* The Mac app draws the card in a native view over the bottom of the thread (ADR-105): keep room under the last row so nothing stays covered. */}
           {openApprovals && <div className="s20-approval-room" aria-hidden="true" />}
         </VStack>
-      ) : (
-        busy && !(all.at(-1) && threadRows(all.at(-1).work).length > 0) && <Working rows={agent.rows} />
-      )}
+      ) : null}
     </ChatMessageList>
   )
 }
@@ -1540,7 +1558,7 @@ export function App() {
           }
         />
           {agent.activeId && <Find taskId={agent.activeId} />}
-          <ChatLayout density="spacious" style={{ flex: 1, minHeight: 0 }} composer={<><LimitsBanner limits={limits} /><Composer agent={agent} value={value} setValue={setValue} onOpenSettings={() => setKeyOpen(true)} skillsOpen={skillsOpen} setSkillsOpen={setSkillsOpen} limits={limits} onUsage={() => setPage('usage')} /></>}>
+          <ChatLayout density="spacious" style={{ flex: 1, minHeight: 0 }} composer={<><LimitsBanner limits={limits} busy={!agent.lost && agent.active?.state === 'running'} /><Composer agent={agent} value={value} setValue={setValue} onOpenSettings={() => setKeyOpen(true)} skillsOpen={skillsOpen} setSkillsOpen={setSkillsOpen} limits={limits} onUsage={() => setPage('usage')} /></>}>
             {agent.activeId ? <Thread agent={agent} onOpen={openPanel} onPaste={agent.status.terminal ? paste : undefined} /> : <Landing onPick={setValue} />}
             {!agent.demo && <div className="s20-hint-row"><RepeatHint repeat={repeat} idle={hintIdle(agent)} onConvert={(x) => setConverting({ name: x.prompt.slice(0, 60), prompt: x.prompt })} onNever={async (x) => { const failed = await routines.dismiss(x.key); if (failed) toast({ body: failed, uniqueID: 'routine' }) }} /></div>}
           </ChatLayout>

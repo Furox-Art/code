@@ -449,66 +449,109 @@ export function stepGroups(calls) {
   return out
 }
 
-// The live chain of a working turn: one row for each action, in the order they ran. Only a run of `min` or more
-// finished neighbours of one kind, older than the last `keep` actions, folds under one row with a count. A failed,
-// refused or running action never folds, so a fold cannot hide what needs the person.
-export function chainRows(calls, keep = 6, min = 8) {
-  const cut = calls.length - keep
-  const out = []
-  calls.forEach((c, i) => {
-    const verb = c.name === 'Read' ? 'Explored' : c.name
-    const last = out.at(-1)
-    if (i >= cut || !folds(c)) out.push({ key: c.key, calls: [c] })
-    else if (last?.fold && last.verb === verb) last.calls.push(c)
-    else out.push({ key: c.key, fold: true, verb, calls: [c] })
-  })
-  return out.flatMap((r) => {
-    if (!r.fold) return [r]
-    if (r.calls.length < min) return r.calls.map((c) => ({ key: c.key, calls: [c] }))
-    return [{ ...r, summary: `${r.verb} ${stepGroups(r.calls)[0].summary}` }]
-  })
+// Finished steps that name no tool are the app's own warnings. They are never folded into a count: a group shows them
+// as a notice. A tool is a snake_case or mcp name, or one of the few plain names Claude Code sends.
+const TOOL_NAME = /^(?:[a-z][a-z0-9]*(?:_+[A-Za-z0-9-]+)+|TaskStop|Workflow)$/
+const notice = (c) => c.status === 'complete' && !c.running && (c.name === 'Allowed' || (c.name === 'Skill' && / not loaded: /.test(c.target)) || (c.name === 'Other' && !TOOL_NAME.test(c.target.split(' ')[0])))
+const base = (path) => path.split('/').pop() || path
+const ING = { read: 'reading', wrote: 'editing', edited: 'editing', ran: 'running', loaded: 'loading', fetched: 'fetching', searched: 'searching', stopped: 'stopping', used: 'using' }
+
+// One call, or one batch of subagents, in words: "edited a.js", and while it runs "editing a.js". Lower case.
+export function say(c, live = false) {
+  if (c.kind === 'agent') return c.title
+  const other = c.name === 'Other'
+  const tool = other ? c.target.split(' ')[0] : c.name
+  const arg = other ? c.target.slice(tool.length + 1) : c.target
+  const files = [...new Set(arg.split(', '))]
+  const file = (verb) => `${verb} ${files.length > 1 ? `${files.length} files` : base(files[0]) || 'a file'}`
+  const a = live ? 'a ' : ''
+  const s =
+    tool === 'Read' ? file('read')
+    : tool === 'Wrote' ? file('wrote')
+    : tool === 'Updated' || tool === 'Edited' ? file('edited')
+    : tool === 'Ran' ? 'ran a command'
+    : tool === 'Explored' ? `searched for ${truncate(arg, 40)}`
+    : tool === 'Skill' ? `loaded the ${arg.split(' ')[0]} skill`
+    : tool === 'web_fetch' ? `fetched ${arg.replace(/^\w+:\/\//, '').split('/')[0] || 'a page'}`
+    : tool === 'TaskStop' ? `stopped ${a}task`
+    : tool === 'Workflow' ? `ran ${a}workflow`
+    : tool === 'Not done' ? `skipped ${arg.split(' ')[0].toLowerCase()}`
+    : tool.startsWith('mcp__') ? `used ${tool.split('__')[1]}${live ? `: ${(tool.split('__')[2] ?? '').replace(/_+/g, ' ')}` : ''}`
+    : `used ${tool.replace(/_+/g, ' ')}`
+  return live ? s.replace(/^\w+/, (w) => ING[w] ?? w) : s
+}
+const cap = (t) => t.slice(0, 1).toUpperCase() + t.slice(1)
+
+// The one line a group of actions folds into: the first `limit` different things it did, in the order they began, and
+// "+N" for the rest. A group with an action still running speaks in the present. Notices are not counted.
+export function groupLine(parts, limit = 2, live = false) {
+  const said = new Map()
+  let total = 0
+  for (const p of parts) {
+    if (notice(p)) continue
+    total++
+    const t = say(p, live)
+    said.set(t, (said.get(t) ?? 0) + 1)
+  }
+  const shown = [...said].slice(0, limit)
+  const rest = total - shown.reduce((n, [, k]) => n + k, 0)
+  const text = shown.map(([t, k]) => (k > 1 && /^(ran|running) a command$/.test(t) ? t.replace('a command', `${k} commands`) : t)).join(', ')
+  return (text ? cap(text) : plural(parts.length, 'notice')) + (rest ? ` +${rest}` : '')
 }
 
-// Finished steps fold into one muted line. What the person should see stays out of it: a failed or refused call, one
-// still running, a skill that did not load, and a warning of the app's own (a tool line that names no tool).
-const TOOL_NAME = /^[a-z][a-z0-9]*(?:_+[A-Za-z0-9-]+)+$/
-const folds = (c) => c.status === 'complete' && !c.running && c.name !== 'Allowed' && !(c.name === 'Skill' && / not loaded: /.test(c.target)) && (c.name !== 'Other' || TOOL_NAME.test(c.target.split(' ')[0]))
-
-// Neighbours that fold, and neighbours that do not, in the order they happened.
-export function foldRuns(calls) {
-  const out = []
-  for (const c of calls) {
-    const fold = folds(c)
-    if (out.at(-1)?.fold !== fold) out.push({ key: c.key, fold, calls: [] })
-    out.at(-1).calls.push(c)
+// What needs the person, counted from calls (toolCalls output) and subagent rows. Header, group lines and the
+// announcer all read this. `ask`: a request waits. `quiet`: ms of silence. `lost`: the server does not answer.
+const WARN = { 'not-run': 'not run', 'timed-out': 'timed out', interrupted: 'interrupted', 'no-result': 'no result' }
+export function attention(parts, { ask = false, alive = false, quiet = 0, lost = false } = {}) {
+  const n = {}
+  for (const p of parts) {
+    const k = p.kind === 'agent' ? { error: 'failed', running: alive ? undefined : 'no-result' }[p.status] : p.name === 'Not done' ? 'not-run' : p.name === 'Ran' && endedOf(p.data) ? endedOf(p.data) : p.status === 'error' ? 'failed' : notice(p) ? 'notice' : undefined
+    if (k) n[k] = (n[k] ?? 0) + 1
   }
+  return { n, ask, quiet, lost }
+}
+
+// The marks for a group line (`turn` false: "Failed") or the turn header ("1 failed"), most urgent first.
+export function marks({ n, ask, quiet, lost }, turn = false) {
+  const out = []
+  if (ask) out.push({ tone: 'ask', text: 'Needs your OK' })
+  if (lost) out.push({ tone: 'bad', text: 'Connection lost' })
+  if (n.failed) out.push({ tone: 'bad', text: turn ? `${n.failed} failed` : 'Failed' })
+  for (const [k, w] of Object.entries(WARN)) if (n[k]) out.push({ tone: 'ask', text: n[k] > 1 ? `${n[k]} ${w}` : cap(w) })
+  if (n.notice) out.push({ tone: 'ask', text: plural(n.notice, 'notice') })
+  if (quiet) out.push({ tone: 'ask', text: `Quiet ${duration(quiet)}` })
   return out
 }
 
-function phrase(tool, targets) {
-  const n = targets.length
-  const files = [...new Set(targets)]
-  const file = (verb) => `${verb} ${files.length > 1 ? `${files.length} files` : files[0].split('/').pop() || 'a file'}`
-  if (tool === 'Read') return file('read')
-  if (tool === 'Wrote') return file('wrote')
-  if (tool === 'Updated' || tool === 'Edited') return file('updated')
-  if (tool === 'Ran') return n === 1 ? 'ran a command' : `ran ${n} commands`
-  if (tool === 'Explored') return 'explored the project'
-  if (tool === 'Skill') return n === 1 ? `loaded the ${targets[0].split(' ')[0]} skill` : `loaded ${n} skills`
-  if (tool === 'web_fetch') return n === 1 ? 'fetched a page' : `fetched ${n} pages`
-  return `used ${tool.startsWith('mcp__') ? tool.split('__')[1] : tool.replace(/_+/g, ' ')}`
+// The first clause of what the model said, without Markdown, or '' when it says too little to be a line.
+const clause = (text) => {
+  const one = plainText(text).split(/\.(?=\s|$)|[:;\u2014\n]/)[0].trim().replace(/\s+/g, ' ')
+  const cut = one.length > 60 ? one.slice(0, 60).replace(/\s+\S*$/, '') : one
+  return cut.length < 12 ? '' : cut
 }
 
-// "Read 2 files, ran a command": one phrase for each kind of tool that ran, in the order they first ran.
-export function stepSummary(calls) {
-  const kinds = new Map()
-  for (const c of calls) {
-    const tool = c.name === 'Other' ? c.target.split(' ')[0] : c.name
-    const targets = c.name === 'Wrote' || c.name === 'Updated' ? c.target.split(', ') : [c.target]
-    kinds.set(tool, [...(kinds.get(tool) ?? []), ...targets])
+// The words of the live line of a working turn, from the model's own activity, first source that applies:
+// 'about' (a command's own description), 'tool' (a phrase built from the call), 'say' (the first clause of what it
+// last said), then 'thinking'. Several actions at once: the oldest one's words and "+N". Never a generic word.
+export function liveLine(rows = [], now = Date.now()) {
+  const { running } = liveWork(rows)
+  const [first] = running.filter((r) => r.about).concat(running)
+  if (first) {
+    const words = first.about ?? (first.name.startsWith('Agent: ') ? first.name.slice(7) : 'Running a command')
+    return { text: words + (running.length > 1 ? ` +${running.length - 1}` : ''), source: first.about ? 'about' : 'tool' }
   }
-  const text = [...new Set([...kinds].map(([tool, targets]) => phrase(tool, targets)))].join(', ')
-  return text.slice(0, 1).toUpperCase() + text.slice(1)
+  let item
+  let spoke = ''
+  for (const row of rows.slice(Math.max(0, rows.findLastIndex((r) => r.role === 'user')))) {
+    for (const it of row.items ?? []) if (toolLineView(it.text).verb !== 'Allowed') [item, spoke] = [it, '']
+    if (row.role === 'assistant' && !/^Interrupted: /.test(row.text)) spoke = row.text
+  }
+  const age = item ? now - (item.endedAt ?? item.at ?? now) : Infinity
+  if (item?.about && item.call && now - (item.at ?? now) < 10_000) return { text: item.about, source: 'about' }
+  // What the model said after its last call is newer than the call: it wins over a call that already ended.
+  const said = clause(spoke)
+  if (said) return { text: said, source: 'say' }
+  return age < 15_000 ? { text: cap(say(toolCalls([item])[0], true)), source: 'tool' } : { text: 'Thinking', source: 'thinking' }
 }
 
 // When a message was said, in words. Empty when the time was never written down: it is not guessed.
@@ -686,6 +729,9 @@ export function writeOpen(task, open, store = globalThis.localStorage) {
 }
 
 // On en-US: "Resets Sat, Dec 12, 1:00 PM". Other locales keep the browser's own order.
+// The usage banner: at 100%, or from 80% while no turn works (while one does, the composer ring tints and holds the numbers).
+export const bannerShows = (utilization, busy) => utilization >= 1 || (utilization >= 0.8 && !busy)
+
 export const resetsLong = (sec) => {
   const t = new Date(sec * 1000)
   const day = { weekday: 'short', month: 'short', day: 'numeric' }

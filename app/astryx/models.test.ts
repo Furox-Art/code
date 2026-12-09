@@ -185,6 +185,7 @@ test('matchOffsets finds every match, ignoring case, without overlap', () => {
 })
 test('liveMessage: errors and waiting approvals are urgent, a running turn is polite', () => {
   expect(liveMessage({ running: true, title: 'Fix' })).toEqual({ text: 'Working on Fix', urgent: false })
+  expect(liveMessage({ running: true, failed: 'An action failed.' })).toEqual({ text: 'An action failed.', urgent: true })
   expect(liveMessage({ running: false })).toEqual({ text: '', urgent: false })
   expect(liveMessage({ running: true, notice: 'Boom' })).toEqual({ text: 'Boom', urgent: true })
   expect(liveMessage({ waiting: 'Run ls' }).urgent).toBe(true)
@@ -226,13 +227,16 @@ test('find-in-thread: matches stay readable in the dark theme, the count is anno
   expect(find).toContain('opener.current')
 })
 
-test('a raw command wraps in a capped box with its own copy button, never a line clamp', async () => {
+test('a raw command lives only in the opened detail of its row, with its own Copy, and the working state has one look', async () => {
   const css = await Bun.file(new URL('./shell.css', import.meta.url)).text()
   const steps = await Bun.file(new URL('./Steps.tsx', import.meta.url)).text()
-  expect(css).toMatch(/\.s20-command-text \{[^}]*max-height[^}]*white-space: pre-wrap/)
-  expect(css).toContain('.s20-command-box { display: grid')
-  expect(steps).toContain('export function CommandLine')
-  expect(steps).toContain('aria-label="Copy command"')
+  expect(steps).not.toContain('function CommandLine')
+  expect(steps).toContain("s20Action('Copy'")
+  expect(steps).toContain('<div className="fl-detail">')
+  expect(css).not.toMatch(/\.fl-(working|now|quiet|plantag|cmd)\b|\.s20-command-(box|text)/)
+  // One surface: a rule for the container, and no uppercase tag or pill in the working state.
+  expect(css).toContain('.fl-turn { width:100%;')
+  expect(css.slice(css.indexOf('.fl-turn {'))).not.toMatch(/text-transform|box-shadow/)
 })
 
 test('task header folds Share, Report a bug, Open in, folder, branch away in that order as the chat narrows', async () => {
@@ -242,10 +246,10 @@ test('task header folds Share, Report a bug, Open in, folder, branch away in tha
   expect(labels).toEqual(['Share', 'Report a bug', 'Open in Finder / Terminal'])
 })
 
-test('the thread tail keeps one order: actions, files changed, plan, then waiting', async () => {
+test('the turn keeps one order: actions, plan, files changed, then what waits for the person', async () => {
   const app = await Bun.file(new URL('./App.tsx', import.meta.url)).text()
   const at = (s: string) => app.indexOf(s)
-  const order = [at('threadRows(turn.work)'), at('className="fl-changes"'), at('s20-files-plan'), at('{waiting ? (')]
+  const order = [at('<Steps key={r.key}'), at('>Plan</span>'), at('{files && (\n'), at('{waiting ? (')]
   expect(order.every((n) => n > 0)).toBe(true)
   expect(order).toEqual([...order].sort((a, b) => a - b))
 })

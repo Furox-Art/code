@@ -128,8 +128,9 @@ export function providerFor(providers: Provider[], word: string): Provider | nul
   )
 }
 
-export function liveMessage(a: { running?: boolean; notice?: string; waiting?: string; title?: string }) {
+export function liveMessage(a: { running?: boolean; notice?: string; waiting?: string; failed?: string; title?: string }) {
   if (a.notice) return { text: a.notice, urgent: true }
+  if (a.failed) return { text: a.failed, urgent: true }
   if (a.waiting) return { text: `Waiting for you: ${a.waiting}. Decide on the approvals page.`, urgent: true }
   return { text: a.running ? `Working${a.title ? ` on ${a.title}` : ''}` : '', urgent: false }
 }

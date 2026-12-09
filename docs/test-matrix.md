@@ -24,6 +24,10 @@ For agents: pick unticked boxes you can really run, run them, then tick. Do not 
 | Copy, Fork and Pin under a message; a pin is there after a restart | `[ ]` | `[ ]` | `[~]` |
 | "Read aloud" starts and stops | `[ ]` | `[ ]` | `[~]` |
 | The parallel agents card opens Background tasks | n/a | n/a | `[~]` |
+| One calm container per turn: the live line says what the model does, and a failed or waiting action shows a mark on the group line and the header without opening anything | n/a | n/a | `[x]` 2026-12-09 browser, 1024px, dark, scripted fake claude; light theme not run |
+| A screen reader hears the live phrase at most every 5 seconds, and never the ticking time | `[ ]` | `[ ]` | `[ ]` |
+| Keyboard only: Tab to the header, open it, open the group, open a failed command, Escape returns to its row | `[ ]` | `[ ]` | `[ ]` |
+| Light theme: secondary text in the container is at least 4.5:1 on its background | `[ ]` | `[ ]` | `[ ]` |
 | With the server gone, another thread shows none of the last one's rows | `[ ]` | `[ ]` | `[~]` |
 
 ## Terminal, any model
