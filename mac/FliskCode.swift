@@ -50,7 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     if defaults.string(forKey: "aiLogin") == "claude" { args += ["--ai-login", "claude"] }
     // Also off by default: your own shell in the panel (ADR-127), and one of your MCP servers (ADR-128).
     if defaults.bool(forKey: "terminal") { args.append("--terminal") }
-    if let m = defaults.string(forKey: "mcp"), !m.isEmpty { args += ["--mcp", m] }
+    // --mcp is refused without --ai-login claude (bin/args.ts), so it goes only with the login.
+    if defaults.string(forKey: "aiLogin") == "claude", let m = defaults.string(forKey: "mcp"), !m.isEmpty { args += ["--mcp", m] }
     let home = NSHomeDirectory()
     var env = ProcessInfo.processInfo.environment
     // Apps start with a bare PATH; add where git, bun and the agent CLIs usually live.
