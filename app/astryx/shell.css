@@ -566,9 +566,8 @@ body:has(button[aria-label="Expand sidebar"]) .fl-main.is-wide .fl-panelbar { pa
 .fl-turn .fl-diff { border: 0; border-radius: 0; margin: 0; }
 .fl-turn .fl-diff .fl-gap { font-size: 12px; line-height: 16px; }
 
-/* Rows of an open turn are children of its header: indented under the header's label, with a guide line below its icon. */
-.fl-turn > button[aria-expanded="true"] { border-bottom: 1px solid var(--color-border); }
-.fl-turn .fl-step > button, .fl-turn button.fl-agents, .fl-turn .fl-row:not(.fl-sub), .fl-turn .fl-say { padding-left: 36px; background-image: linear-gradient(var(--color-border), var(--color-border)); background-size: 1px 100%; background-position: 19px 0; background-repeat: no-repeat; }
+/* Rows of an open turn are children of its header: indented to the header's label, on one line rule each, no guide line. */
+.fl-turn .fl-step > button, .fl-turn button.fl-agents, .fl-turn .fl-row:not(.fl-sub), .fl-turn .fl-say { padding-left: 36px; }
 .fl-turn .fl-step .fl-step > button { padding-left: 52px; }
 .fl-turn .fl-step .fl-step .fl-step > button { padding-left: 68px; }
 .fl-turn .fl-step > button:hover, .fl-turn .fl-row:hover { background-color: var(--color-overlay-hover); }
