@@ -1327,7 +1327,7 @@ function ProfilePanel({ status, setStatus }) {
     const r = await call(keyFetch, '/api/settings', { method: 'PUT', body: JSON.stringify({ attribution: value }) }).catch(() => null)
     if (!r?.ok) setStatus((s) => ({ ...s, attribution: !value }))
   }
-  // The pre-prompt (ADR-151): null asks the server for its default again.
+  // The pre-prompt (ADR-152): null asks the server for its default again.
   const [pre, setPre] = useState(null)
   const [preNote, setPreNote] = useState('')
   const text = pre ?? status?.prePrompt ?? ''

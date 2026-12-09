@@ -249,7 +249,7 @@ describe('TaskAgent overlapping user messages', () => {
   })
 })
 
-describe('TaskAgent sends the pre-prompt (ADR-151)', () => {
+describe('TaskAgent sends the pre-prompt (ADR-152)', () => {
   const run = async (pre: string) => {
     const calls: { role: string; content: unknown }[][] = []
     const opts: RuntimeOpts = {

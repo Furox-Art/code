@@ -45,7 +45,7 @@ export interface Settings {
   providers: Record<string, ProviderState>
   /** Say Flisk Code made the commits, pull requests and issues it writes. On unless turned off. */
   attribution: boolean
-  /** Text added to every task's instructions (ADR-151). null: the default from pre-prompt.txt; '' sends nothing. */
+  /** Text added to every task's instructions (ADR-152). null: the default from pre-prompt.txt; '' sends nothing. */
   prePrompt: string | null
 }
 

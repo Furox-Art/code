@@ -98,7 +98,7 @@ export interface ClaudeOpts {
   usage?: UsageStore
   /** Read at each turn, so a change in Settings applies to the next turn. Default on. */
   attribution?: () => boolean
-  /** The pre-prompt from Settings, read at each turn (ADR-151). */
+  /** The pre-prompt from Settings, read at each turn (ADR-152). */
   prePrompt?: () => string
 }
 

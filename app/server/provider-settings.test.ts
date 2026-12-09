@@ -131,7 +131,7 @@ describe('attribution setting', () => {
   })
 })
 
-describe('pre-prompt setting (ADR-151)', () => {
+describe('pre-prompt setting (ADR-152)', () => {
   test('nothing saved: the default session-naming text is used', () => {
     expect(base.prePrompt).toBeNull()
     expect(prePromptOf(base)).toBe(DEFAULT_PRE_PROMPT.trim())

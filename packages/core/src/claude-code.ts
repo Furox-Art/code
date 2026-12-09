@@ -100,7 +100,7 @@ export interface ArgsInput {
   attribution?: boolean
   /** The prompt on stdin is one stream-json user line (see `userLine`), so it can carry images (ADR-141). */
   json?: boolean
-  /** The person's pre-prompt from Settings (ADR-151). Empty or unset adds nothing. */
+  /** The person's pre-prompt from Settings (ADR-152). Empty or unset adds nothing. */
   prePrompt?: string
 }
 

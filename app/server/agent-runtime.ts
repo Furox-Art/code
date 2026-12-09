@@ -110,7 +110,7 @@ export interface RuntimeOpts {
   chatFor?: (pin: Pin) => ChatFn
   /** Keep threads on disk and bring them back at the next start (ADR-131). */
   keepThreads?: boolean
-  /** The pre-prompt from Settings, sent first as a system message at each turn and never kept in history (ADR-151). */
+  /** The pre-prompt from Settings, sent first as a system message at each turn and never kept in history (ADR-152). */
   prePrompt?: () => string
 }
 
