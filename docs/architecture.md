@@ -96,7 +96,7 @@ Test files `routes.test.ts`, `routes-agent.test.ts`, and `approval.test.ts` sit 
 ### 6.2 Approval queue
 
 - The session holds pending approvals in a promise-based queue (ADR-105 shape).
-- The approval origin (`approval.ts`) is a separate loopback origin with its own secret. The UI for approvals is served there, so approval decisions do not travel through the chat origin.
+- The approval origin (`approval.ts`) is a separate loopback origin with its own secret. The UI for approvals is served there, so approval decisions do not travel through the chat origin. The card is built with Astryx like the rest of the app (`app/astryx/approvals.tsx`, its own bundle `app/web/approvals.js` from `scripts/build-astryx.mjs`); the few run-time style rules Astryx injects pass the approval origin's CSP by hash (`ASTRYX_STYLE_HASHES`), never `unsafe-inline`.
 - Entries expire after 10 minutes. Expired entries are reported as `expired`, and the call is not run.
 
 ### 6.3 Undo

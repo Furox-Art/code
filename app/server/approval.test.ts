@@ -302,6 +302,11 @@ describe('approval page and pending list', () => {
       expect(r.headers.get('content-security-policy')).toContain("script-src 'self'")
       expect(await r.text()).not.toContain(SECRET)
     }
+    // The Astryx card needs its few run-time style rules, allowed by hash: never 'unsafe-inline', and still no other source.
+    const csp = (await fetch(`${origin}/`)).headers.get('content-security-policy') ?? ''
+    expect(csp).toMatch(/style-src 'self' 'sha256-[^;]+;/)
+    expect(csp).not.toContain('unsafe-inline')
+    expect(csp.match(/style-src/g)?.length).toBe(1)
     expect((await fetch(`${origin}/pending`)).status).toBe(403)
     expect((await fetch(`${origin}/pending`, { headers: { 'x-approval-nonce': 'b'.repeat(64) } })).status).toBe(403)
     const list = await (await fetch(`${origin}/pending`, { headers: { 'x-approval-nonce': SECRET } })).json() as any

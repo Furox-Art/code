@@ -66,11 +66,14 @@ export async function serveFile(name: string, headers: Record<string, string>): 
   if (file === null || !(await file.exists())) return new Response('not found', { status: 404, headers })
   const type = TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream'
   const out: Record<string, string> = { ...headers, 'content-type': type }
-  if (name === 'astryx.html' && out['content-security-policy']) {
+  const csp = out['content-security-policy']
+  const style = `style-src 'self' ${ASTRYX_STYLE_HASHES.map((h) => `'${h}'`).join(' ')}`
+  if (name === 'astryx.html' && csp) {
     // Screenshots come from this origin (the image route) or from a blob: the page made itself for a composer preview. No data:, no other host (ADR-141).
-    out['content-security-policy'] = out['content-security-policy'].replace("img-src 'none'", "img-src 'self' blob:")
-    out['content-security-policy'] += `; style-src 'self' ${ASTRYX_STYLE_HASHES.map((h) => `'${h}'`).join(' ')}`
+    out['content-security-policy'] = `${csp.replace("img-src 'none'", "img-src 'self' blob:")}; ${style}`
   }
+  // The approval card is built with Astryx too (ADR-105): its CSP already names style-src, so the hashes join that one.
+  if (name === 'approvals.html' && csp) out['content-security-policy'] = csp.replace("style-src 'self'", style)
   return new Response(file, { headers: out })
 }
 

@@ -154,8 +154,8 @@ describe('requests', () => {
 
 describe('static shell rules', () => {
   const dir = dirname(fileURLToPath(import.meta.url))
-  // astryx.js is the generated React bundle: React itself contains these sinks. Our own React sources are scanned below instead.
-  const sources = readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'model.js' && f !== 'astryx.js' && !f.endsWith('.test.js'))
+  // astryx.js and approvals.js are the generated React bundles: React itself contains these sinks. Our own React sources are scanned below instead.
+  const sources = readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'model.js' && f !== 'astryx.js' && f !== 'approvals.js' && !f.endsWith('.test.js'))
 
   // Every DOM sink that parses a string as markup. Any of them can bypass text-only rendering of model output.
   const MARKUP_SINK = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|srcdoc/
