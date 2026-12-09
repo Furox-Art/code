@@ -470,11 +470,11 @@ describe.skipIf(!posix)('work in another folder (ADR-135)', () => {
     { text: 'Built.' },
   ]
 
-  test('even Autopilot waits for the person; then the same session is resumed with the folder and finishes', async () => {
+  test('Co-pilot waits for the person about another folder; then the same session is resumed with the folder and finishes', async () => {
     const other = repo()
     const a = app()
     await a.autopilot()
-    const id = await a.task('autopilot')
+    const id = await a.task('ask')
     const turn = a.send(id, steps(other))
     const card = await a.nextCard()
     expect(card.payload).toMatchObject({ tool: 'add_folder', args: { folder: other, asked_for: `Grep ${other}` } })

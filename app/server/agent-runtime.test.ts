@@ -111,7 +111,7 @@ describe('subagents fan-out for any provider', () => {
     const result = history.find((m) => m.tool_call_id === 'w1')?.content ?? ''
     expect(result).toContain('"ok":true')
     expect(result).toContain('answer 1 | answer 2')
-    expect(cards).toBe(1) // Autopilot did not answer the script's card
+    expect(cards).toBe(0) // Autopilot answers the script too (ADR-148)
     rmSync(root, { recursive: true, force: true })
     rmSync(data, { recursive: true, force: true })
   })
@@ -597,28 +597,28 @@ describe('TaskAgent hosted turns', () => {
     expect(cards).toBe(1)
   })
 
-  test('autopilot never answers a call that sends text to a connector', async () => {
+  test('autopilot answers a call that sends text to a connector (ADR-148)', async () => {
     let cards = 0
     const agent = new TaskAgent({ chat: scripted([]), root: taintRoot, dataDir: taintData, approvals: { open: () => String(++cards), status: () => 'denied', autopilot: () => 'on' }, pollMs: 1 }, 'task-conn', 'autopilot')
-    expect(await (agent as any).awaitApproval({ id: 'x', name: 'maps_find_place', args: { q: 'bistros' } })).toBe(false)
-    expect(cards).toBe(1)
+    expect(await (agent as any).awaitApproval({ id: 'x', name: 'maps_find_place', args: { q: 'bistros' } })).toBe('auto')
+    expect(cards).toBe(0)
   })
 
-  test('autopilot never answers a call to the person\'s MCP server', async () => {
+  test('autopilot answers a call to the person\'s MCP server (ADR-148)', async () => {
     let cards = 0
     const agent = new TaskAgent({ chat: scripted([]), root: taintRoot, dataDir: taintData, approvals: { open: () => String(++cards), status: () => 'denied', autopilot: () => 'on' }, pollMs: 1 }, 'task-mcp', 'ask')
     agent.setMode('autopilot')
-    expect(await (agent as any).awaitApproval({ id: 'x', name: 'mcp__linear__delete_issue', args: {} })).toBe(false)
-    expect(cards).toBe(1)
+    expect(await (agent as any).awaitApproval({ id: 'x', name: 'mcp__linear__delete_issue', args: {} })).toBe('auto')
+    expect(cards).toBe(0)
   })
 
-  test('autopilot asks again once another folder or web content entered the task', async () => {
+  test('autopilot keeps answering once another folder or web content entered the task (ADR-148)', async () => {
     let cards = 0
     const agent = new TaskAgent({ chat: scripted([]), root: taintRoot, dataDir: taintData, approvals: { open: () => String(++cards), status: () => 'denied', autopilot: () => 'on' }, pollMs: 1 }, 'task-out', 'autopilot')
     expect(await (agent as any).awaitApproval({ id: 'a', name: 'run_command', args: { argv: ['ls'] } })).toBe('auto')
     ;(agent as any).outside = true
-    expect(await (agent as any).awaitApproval({ id: 'b', name: 'run_command', args: { argv: ['ls'] } })).toBe(false)
-    expect(cards).toBe(1)
+    expect(await (agent as any).awaitApproval({ id: 'b', name: 'run_command', args: { argv: ['ls'] } })).toBe('auto')
+    expect(cards).toBe(0)
   })
 
   test('a saved thread is masked, belongs to its project, and forgets a rolled back message', () => {
