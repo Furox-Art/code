@@ -1173,6 +1173,7 @@ function Details({ agent, onOpen }) {
       <VStack gap={1} className="fl-card">
         <HStack><Text as="h2" type="supporting" color="secondary" className="fl-h">Goal</Text><Spacer /><Text type="supporting" color="secondary">{agent.lost && goal?.tone === 'busy' ? '' : goal?.statusLabel === 'Done' ? 'Complete' : goal?.statusLabel}</Text></HStack>
         {goal ? <Item density="compact" align="start" startContent={<Icon icon={ViewfinderCircleIcon} size="sm" />} label={goal.text} labelLines={3} description={goal.meta} /> : <Text color="secondary">No goal for this task.</Text>}
+        {goal?.followUps.length > 0 && <ul className="fl-asks" aria-label="Also asked">{goal.followUps.length > 3 && <li className="fl-time">+{goal.followUps.length - 3} earlier</li>}{goal.followUps.slice(-3).map((a, n) => <li key={n}>{a}</li>)}</ul>}
       </VStack>
       <Divider />
       <VStack gap={1} className="fl-card">

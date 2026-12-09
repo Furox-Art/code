@@ -577,3 +577,8 @@ body:has(button[aria-label="Expand sidebar"]) .fl-main.is-wide .fl-panelbar { pa
 .fl-turn .fl-step .fl-step > button { padding-left: 52px; }
 .fl-turn .fl-step .fl-step .fl-step > button { padding-left: 68px; }
 .fl-turn .fl-step > button:hover, .fl-turn .fl-row:hover { background-color: var(--color-overlay-hover); }
+
+/* Goal card: later requests under the goal, in line with its label (ADR-149) */
+.fl-asks { list-style: none; margin: 0; padding: 0 0 0 32px; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+.fl-asks li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fl-asks li:not(.fl-time)::before { content: 'Also: '; color: var(--color-text-primary); }

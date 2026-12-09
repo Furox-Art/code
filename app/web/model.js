@@ -370,7 +370,10 @@ function tokensLabel(n) {
 
 // Goal from goal.ts. Verify is offered only while running with every item ticked (requestVerify rules).
 // Missing text, state, budget or counts never reach the view as "null" or "undefined": they come out empty or zero.
-export function goalCard(goal, taskState = null) {
+// What the person asked after the first message of a task, newest last: the Goal card shows the last three (ADR-149).
+export const followUps = (messages) => (messages ?? []).filter((m) => m?.role === 'user').map((m) => String(m.content ?? '').split(/\n*Attached (?:image|file): /)[0].trim()).slice(1).filter(Boolean)
+
+export function goalCard(goal, taskState = null, asks = []) {
   if (!goal) return null
   const items = goal.checklist ?? []
   const done = items.filter((i) => i.done).length
@@ -378,8 +381,9 @@ export function goalCard(goal, taskState = null) {
   const ceiling = count(goal.budget?.budget?.ceiling)
   const used = count(goal.budget?.budget?.used)
   // A run that finished leaves the goal 'running'; the task being idle means nothing is working on it any more.
+  // With steps still open the turn ended mid-work, mostly to ask the person: "Idle" read as "nothing left" (ADR-149).
   const settled = goal.state === 'running' && taskState === 'idle'
-  const known = settled ? { label: 'Idle', tone: 'idle' } : goal.state === null || goal.state === undefined ? null : GOAL_STATE[goal.state] ?? { label: String(goal.state), tone: 'idle' }
+  const known = settled ? (done < total ? { label: 'Waiting for you', tone: 'idle' } : { label: 'Idle', tone: 'idle' }) : goal.state === null || goal.state === undefined ? null : GOAL_STATE[goal.state] ?? { label: String(goal.state), tone: 'idle' }
   const stateLabel = known?.label ?? ''
   const lv = goal.lastVerify
   const steps = total > 0 ? `${done}/${total}` : ''
@@ -387,6 +391,7 @@ export function goalCard(goal, taskState = null) {
   const tokens = tokensLabel(goal.tokens)
   return {
     text: goal.text === null || goal.text === undefined ? '' : String(goal.text),
+    followUps: asks.map((a) => truncate(a, 200)),
     state: goal.state ?? null,
     stateLabel,
     statusLabel: goal.state === 'done' ? 'Complete' : stateLabel,

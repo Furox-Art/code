@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { PREVIEW_MAX, approvalCards, argsSummary, changeSummaryCard, gitPanel, goalCard, plural, sidebarTasks, pickRows, taskListKey, toolLineView, transcriptKey, liveWork, transcriptRows, truncate, undoCard, relativeTime, toolCalls, duration, endedOf, stepGroups, turns, ranCommands, matchPath, parallelRuns, diffSegments, langOf, bannerShows, groupLine, liveLine, attention, marks, say, ago, plainText, readableTitle, planNow, commandFailure, resetsLong } from './model.js'
+import { PREVIEW_MAX, approvalCards, followUps, argsSummary, changeSummaryCard, gitPanel, goalCard, plural, sidebarTasks, pickRows, taskListKey, toolLineView, transcriptKey, liveWork, transcriptRows, truncate, undoCard, relativeTime, toolCalls, duration, endedOf, stepGroups, turns, ranCommands, matchPath, parallelRuns, diffSegments, langOf, bannerShows, groupLine, liveLine, attention, marks, say, ago, plainText, readableTitle, planNow, commandFailure, resetsLong } from './model.js'
 
 describe('truncate and plural', () => {
   test('cuts with an ellipsis only when longer than max', () => {
@@ -228,9 +228,27 @@ describe('goalCard', () => {
     expect(goalCard({ ...base, state: 'verifying' })?.canRequestVerify).toBe(false)
   })
 
-  test('a running goal of an idle task shows Idle, not Working', () => {
+  test('a running goal of an idle task waits for the person while steps are open, else shows Idle (ADR-149)', () => {
     expect(goalCard(base, 'running')?.statusLabel).toBe('Working')
-    expect(goalCard(base, 'idle')).toMatchObject({ statusLabel: 'Idle', tone: 'idle' })
+    expect(goalCard(base, 'idle')).toMatchObject({ statusLabel: 'Waiting for you', tone: 'idle' })
+    const ticked = { ...base, checklist: base.checklist.map((i) => ({ ...i, done: true })) }
+    expect(goalCard(ticked, 'idle')).toMatchObject({ statusLabel: 'Idle', tone: 'idle' })
+    expect(goalCard({ ...base, checklist: [] }, 'idle')?.statusLabel).toBe('Idle')
+  })
+
+  test('later requests join the goal, the first message stays its text (ADR-149)', () => {
+    const messages = [
+      { role: 'user', content: 'Fix the plan card' },
+      { role: 'assistant', content: 'On it' },
+      { role: 'user', content: 'also fix this blue spinner\n\nAttached image: /tmp/a.png' },
+      { role: 'tool', content: 'Ran ls' },
+      { role: 'user', content: '  ' },
+      { role: 'user', content: 'A' },
+    ]
+    expect(followUps(messages)).toEqual(['also fix this blue spinner', 'A'])
+    expect(followUps([])).toEqual([])
+    expect(goalCard(base, null, followUps(messages))).toMatchObject({ text: 'Ship the view-model', followUps: ['also fix this blue spinner', 'A'] })
+    expect(goalCard(base)?.followUps).toEqual([])
   })
 
   test('a checklist-free goal is fully progressed', () => {

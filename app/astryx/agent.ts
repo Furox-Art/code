@@ -3,7 +3,7 @@
 // git-panel-view.js) and exposes state plus actions. No rendering here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { autopilotState, call, createTask, describeTurnError, forkTask, getBranchChanges, getBranchDiff, getFileText, getChanges, gitUrl, getDiff, listApprovals, listMessages, listTasks, lostServer, lostServerMessage, openTaskFolder, pinMessage, resetModes, sendMessage, setTaskMode, stopTask, undoTask, updateTask, deleteTask } from '../web/api.js'
-import { approvalCards, changeSummaryCard, goalCard, parallelRuns, sidebarTasks, transcriptRows, undoCard } from '../web/model.js'
+import { approvalCards, changeSummaryCard, followUps, goalCard, parallelRuns, sidebarTasks, transcriptRows, undoCard } from '../web/model.js'
 import { groupSteps } from '../web/step-groups.js'
 import { buildGitPanelView } from '../web/git-panel-view.js'
 import { DEMO_ACTIVE_ID, DEMO_BRANCH_CHIP, DEMO_CHANGES, DEMO_COMPOSER, DEMO_DOC, DEMO_GIT, DEMO_MESSAGES, demoTasks } from '../web/demo.js'
@@ -537,8 +537,8 @@ export function useAgent() {
     // The goal's own token count is never set; the task's reported usage is the real number (ADR-145).
     const u = active?.usage
     const total = u ? u.input + u.output : 0
-    return goalCard(active?.goal && total > 0 ? { ...active.goal, tokens: total } : active?.goal, active?.state)
-  }, [active?.goal, active?.state, active?.usage])
+    return goalCard(active?.goal && total > 0 ? { ...active.goal, tokens: total } : active?.goal, active?.state, followUps(said))
+  }, [active?.goal, active?.state, active?.usage, said])
   const doc = useMemo(
     () => (DEMO ? (activeId === DEMO_ACTIVE_ID ? { title: DEMO_DOC.title, sub: DEMO_DOC.sub, markdown: demoMarkdown(DEMO_DOC) } : null) : docFromMessages(active, said)),
     [activeId, active, said],
