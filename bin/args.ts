@@ -170,6 +170,8 @@ export function parseLaunchArgs(argv: readonly string[], launch: LaunchEnv): Lau
       out.model = value
     }
   }
+  // --mcp only names a Claude MCP server; without the login the launcher used to ignore it in silence.
+  if (out.mcp !== null && out.aiLogin !== 'claude') return { ok: false, error: '--mcp needs --ai-login claude' }
   if (out.keyFile === null && launch.env?.FLISK_KEY_FILE) out.keyFile = launch.env.FLISK_KEY_FILE
   const raw = baseUrlFlag ?? launch.env?.FLISK_INFERENCE_URL ?? null
   if (raw !== null) {

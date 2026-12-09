@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { EXIT, dispatch, readVersion } from './subcommands'
 
 describe('dispatch default and start', () => {
@@ -79,10 +81,10 @@ describe('readVersion', () => {
   test('invalid JSON is an error', () => {
     expect(readVersion(fake('{not json'), '/repo/package.json').ok).toBe(false)
   })
-  test('missing version field is an error', () => {
+  test('missing version field is an error that names the fix', () => {
     expect(readVersion(fake('{"name":"x"}'), '/repo/package.json')).toEqual({
       ok: false,
-      error: 'no version field in /repo/package.json',
+      error: 'no version field in /repo/package.json; add "version" to the root package.json',
     })
   })
   test('empty or non-string version is an error', () => {
@@ -92,6 +94,15 @@ describe('readVersion', () => {
   test('JSON null or a bare number is an error, not a crash', () => {
     expect(readVersion(fake('null'), '/repo/package.json').ok).toBe(false)
     expect(readVersion(fake('5'), '/repo/package.json').ok).toBe(false)
+  })
+})
+
+describe('the version this repo reports', () => {
+  test('the root package.json carries a semver the launcher can print', () => {
+    const pkgPath = fileURLToPath(new URL('../package.json', import.meta.url))
+    const r = readVersion((p) => readFileSync(p, 'utf8'), pkgPath)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.version).toMatch(/^\d+\.\d+\.\d+(?:[-+].+)?$/)
   })
 })
 

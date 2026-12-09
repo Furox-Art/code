@@ -58,7 +58,7 @@ export function readVersion(readText: (path: string) => string, pkgPath: string)
   }
   const version = typeof pkg === 'object' && pkg !== null ? (pkg as { version?: unknown }).version : undefined
   if (typeof version !== 'string' || version === '') {
-    return { ok: false, error: `no version field in ${pkgPath}` }
+    return { ok: false, error: `no version field in ${pkgPath}; add "version" to the root package.json` }
   }
   return { ok: true, version }
 }

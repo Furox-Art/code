@@ -37,7 +37,7 @@ Off until you pick one of its models in the model picker and confirm on the appr
 - **Your Claude settings do not apply:** no user or project settings, hooks, permissions, MCP servers, skills, `CLAUDE.md` or `AGENTS.md`. Managed settings still apply; if they turn hooks off, the run is refused.
 - Only Read, Glob, Grep, Edit, Write and Bash. No web, no subagents, and Claude Code's own background-command option is off.
 - **An approved command can leave processes running** after the turn ends or after Stop, for example with a trailing `&`. Flisk Code does not track or stop them. Read the command on the card.
-- **Another folder is asked for, per task** ([ADR-135](adr/0135-another-folder-for-one-task.md)). A file tool aimed outside the project raises a card; Autopilot does not answer it. It lasts until Flisk Code restarts, and the Git panel and Changes tab do not show that folder. Other models stay inside the project.
+- **Another folder is asked for, per task** ([ADR-135](adr/0135-another-folder-for-one-task.md)). In Co-pilot a file tool aimed outside the project raises a card; Autopilot answers it (ADR-148). It lasts until Flisk Code restarts, and the Git panel and Changes tab do not show that folder. Other models stay inside the project.
 - A project that is your home folder, or contains it, is refused. Writes to `.git`, `.github`, `.claude` and `.mcp.json` are refused, as are writes through a symbolic link and arguments too long for the approval page (100,000 characters).
 - A turn can run for 30 minutes and can be stopped. A browser may drop the request before that; the run goes on and the page keeps polling. While it runs, the task takes no second message and no undo.
 - Claude Code keeps its own session for the task. Turns made with another provider are not part of it.
@@ -78,7 +78,7 @@ Two modes. **Co-pilot** (the default) shows an approval card for every change an
 In Autopilot:
 
 - **A shell command is not sandboxed and nobody reads it first.** It can read and send anything your account can: keys, other projects, the network. This holds for Claude's `Bash` above all, and for `run_command`. Text in a file or a web page can talk the model into it.
-- **Another folder still asks** (ADR-135), and so does everything after it: once another folder, a web page or a skill from outside entered the task, Autopilot stops answering for you in that task and every change and command shows a card.
+- **Nothing asks** ([ADR-148](adr/0148-autopilot-allows-every-call.md)): not another folder, a web page, a connector, your MCP server or a loaded skill. Text from any of them can lead to a command without a card. Use Co-pilot when reading content you do not trust.
 - **Refusals cover the file tools, not commands.** A command can write outside the project, into `.git` or `.claude`, or read secret files.
 - **Build files are not special.** `package.json`, a `Makefile` or a script can be changed, and run later by you.
 - **Only file edits can be undone**, and the decision log shows what ran (`auto: true`) only if no command altered the log.

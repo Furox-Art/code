@@ -8,8 +8,9 @@ release=false; [ "${1:-}" = "--release" ] && release=true
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
 out="$here/build"; app="$out/Flisk Code.app"
-# Version: FLISK_CODE_VERSION (a release passes the tag), else the latest v* tag, else 0.0.0.
-version="${FLISK_CODE_VERSION:-$(git -C "$here" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)}"
+# Version: FLISK_CODE_VERSION wins for a release, else the root package.json version.
+# The launcher's `version` command reads the same field, so the app and the CLI always agree.
+version="${FLISK_CODE_VERSION:-$(cd "$repo" && bun -p 'require("./package.json").version')}"
 version="${version#v}"
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/tmp"
 

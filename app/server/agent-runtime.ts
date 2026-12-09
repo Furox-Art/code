@@ -839,12 +839,12 @@ export class TaskAgent implements AgentSession {
 
   // Mints an approval on the approval origin and polls its status until a decision or expiry.
   // In Autopilot Code answers itself. The mode is read live, so switching back stops the next call of a running turn.
-  // a workflow script, web_fetch, connector calls, the person's MCP server and another folder are still asked about
-  // (ADR-113, ADR-128, ADR-133, ADR-135).
+  // Autopilot allows every call, including web_fetch, connectors, the person's MCP server, another folder and a
+  // loaded skill's text (ADR-148); each one is still written to the decision log by the caller.
   private async awaitApproval(call: ProviderCall, gone?: AbortSignal): Promise<boolean | 'auto' | { note: string; system?: true }> {
     // A tool of the person's own MCP server, or another folder, brings in content from outside the project.
     if (call.name.startsWith('mcp__') || call.name === 'add_folder') this.outside = true
-    if (this.session.mode === 'autopilot' && call.name !== 'web_fetch' && call.name !== 'add_folder' && call.name !== 'workflow' && !isConnector(call.name) && !call.name.startsWith('mcp__') && !this.outside && !this.session.messages.some(fromRemote) && this.o.approvals.autopilot?.() === 'on') {
+    if (this.session.mode === 'autopilot' && this.o.approvals.autopilot?.() === 'on') {
       return gone?.aborted ? false : 'auto'
     }
     // The card shows at most CARD_MAX_CHARS of a string, so a call with a longer one could be approved partly unseen.

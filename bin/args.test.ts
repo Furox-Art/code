@@ -220,3 +220,17 @@ describe('--ai-login', () => {
     expect(parseLaunchArgs(['--ai-login'], { defaultOpen: false }).ok).toBe(false)
   })
 })
+
+describe('--mcp', () => {
+  test('needs --ai-login claude, in either order and with = forms', () => {
+    expect(launchFail(['--mcp', 'foo'])).toBe('--mcp needs --ai-login claude')
+    expect(launchFail(['--mcp=foo', '--no-open'])).toBe('--mcp needs --ai-login claude')
+    expect(launchFail(['dir', '--mcp', 'foo'])).toBe('--mcp needs --ai-login claude')
+    expect(launchOk(['--ai-login', 'claude', '--mcp', 'foo']).mcp).toBe('foo')
+    expect(launchOk(['--mcp=foo', '--ai-login=claude']).mcp).toBe('foo')
+  })
+  test('still validates the name when the login is set', () => {
+    expect(launchFail(['--ai-login', 'claude', '--mcp', 'bad name'])).toBe('invalid --mcp name')
+    expect(launchFail(['--ai-login', 'claude', '--mcp'])).toBe('--mcp needs a value')
+  })
+})
