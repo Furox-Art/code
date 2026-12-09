@@ -4736,7 +4736,6 @@ body:has(button[aria-label="Expand sidebar"]) .fl-main.is-wide .fl-panelbar { pa
 /* The rest of the turn's look: a row is the trigger of its Collapsible, the detail is the content, so one rhythm. */
 .fl-turnwrap { position: relative; width: 100%; min-width: 0; container-type: inline-size; }
 .fl-turnwrap > .fl-undo { margin-top: 4px; }
-.fl-undo-row { padding: 4px 8px 0; }
 @container (min-width: 481px) { .fl-turnwrap.has-undo .fl-turn > button { padding-right: 84px; } .fl-turnwrap > .fl-undo { position: absolute; top: 4px; right: 36px; margin: 0; } }
 .fl-turn > button .fl-line { flex-wrap: wrap; row-gap: 0; }
 .fl-turn > button .fl-line > .fl-label { flex: 1 1 12ch; min-width: 12ch; }
