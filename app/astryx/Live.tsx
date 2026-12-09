@@ -28,33 +28,35 @@ function useHold(value, ms) {
 
 // The header of a turn, closed or open. While it works: the model's own words for what it does now (what the command
 // is for, "Reading a.js", the first clause of what it just said, else "Thinking"), the marks of what needs the person,
-// and the time since the question. A screen reader hears the phrase politely, at most every 5 seconds (the region rests in between); the time never.
+// and the time since the question. Its accessible name stays "Working, expand" / "Worked for 3m 50s, expand": the
+// phrase is drawn, not read, here, because a live region inside a button is not announced. WorkSay reads it, outside.
 // Once it ends: "Worked for 3m 50s" with the same marks. `parts` are the turn's calls and subagents.
 export function WorkLine({ rows, parts, ask, alive, lost, busy, ms }) {
   const now = useNow()
   const { text } = liveLine(rows, now)
   const shown = useHold(text, 1500)
-  // The phrase may change every 1.5s, but a screen reader is told at most every 5s: the region listens, then rests.
-  const [listen, setListen] = useState(true)
-  const rest = useRef(0)
-  useEffect(() => {
-    if (!listen) return
-    setListen(false)
-    rest.current = setTimeout(() => setListen(true), 5000)
-  }, [shown])
-  useEffect(() => () => clearTimeout(rest.current), [])
   const { running, activeAt } = liveWork(rows)
   const since = rows.findLast((r) => r.role === 'user')?.at
-  const quiet = busy && !running.length && activeAt && now - activeAt > 60_000 ? now - activeAt : 0
+  const quiet = busy && !ask && !running.length && activeAt && now - activeAt > 60_000 ? now - activeAt : 0
   const list = marks(attention(parts, { ask, alive, lost, quiet }), true)
+  const worked = ms ? `Worked for ${duration(ms)}` : 'Worked'
   return (
     <span className="fl-line">
-      {busy ? <Spinner size="sm" label="In progress" isLabelHidden /> : <Mark state="done" />}
-      {busy ? <span className="fl-label" title={text} role="status" aria-live={listen ? 'polite' : 'off'} aria-atomic="true">{shown.slice(0, 120)}</span> : <span className="fl-label">{ms ? `Worked for ${duration(ms)}` : 'Worked'}</span>}
+      <span aria-hidden="true">{busy ? <Spinner size="sm" label="In progress" isLabelHidden /> : <Mark state="done" />}</span>
+      <span className="fl-sr">{busy ? 'Working, expand' : `${worked}, expand`}</span>
+      <span className="fl-label" title={busy ? text : undefined} aria-hidden="true">{busy ? shown.slice(0, 120) : worked}</span>
       <Marks list={list} />
       {busy && since && <span className="fl-time" aria-hidden="true">{duration(now - since)}</span>}
     </span>
   )
+}
+
+// What a screen reader hears of the live phrase, outside the header button: the phrase at most every 5 seconds, and the
+// last one after the rest if it changed meanwhile (a value held for 5s, then let through). Polite, always.
+export function WorkSay({ rows, busy }) {
+  const now = useNow()
+  const spoken = useHold(useHold(liveLine(rows, now).text, 1500), 5000)
+  return <span className="fl-sr" role="status" aria-live="polite" aria-atomic="true">{busy ? spoken.slice(0, 120) : ''}</span>
 }
 
 // The Background tasks tab appears when a run starts agents, or a command has run for a while, without taking the

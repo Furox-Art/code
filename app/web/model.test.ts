@@ -491,6 +491,10 @@ test('turns fold the work between the ask and the last answer; calls of one kind
   ])
   const [turn] = turns(rows)
   expect([turn!.ask!.text, turn!.work.length, turn!.answer[0]!.text, duration(turn!.ms!)]).toEqual(['go', 2, 'done', '3m 1s'])
+  // A turn that ended on a tool call keeps the model's last words as its answer, unless it is still working.
+  const ended = transcriptRows([{ role: 'user', content: 'go' }, { role: 'assistant', content: 'Checking the file now' }, { role: 'tool', content: 'Read a.ts' }])
+  expect([turns(ended, false)[0]!.answer.map((r: any) => r.text), turns(ended, false)[0]!.work.length]).toEqual([['Checking the file now'], 1])
+  expect(turns(ended)[0]!.answer).toEqual([])
   const groups = stepGroups(toolCalls([{ key: '1', text: 'Read a.ts' }, { key: '2', text: 'Explored foo' }, { key: '3', text: 'Wrote a.ts +4' }, { key: '4', text: 'Wrote b.ts +1' }]))
   expect(groups.map((g) => `${g.verb} ${g.summary}`)).toEqual(['Explored 1 file, 1 search', 'Wrote 2 files'])
 })

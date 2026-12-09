@@ -127,7 +127,7 @@ import { mergeDraft } from '../web/task-start.js'
 import { agentState, attention, matchPath, langOf, plural, ranCommands, shellLines, timed, toolCalls, turns, pickRows, readOpen, writeOpen, readableTitle } from '../web/model.js'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { agentCalls, Calls, Checklist, Mark, reveal, Steps, Terminal, Took, usePlanLinks } from './Steps'
-import { useOfferParallel, WorkLine } from './Live'
+import { useOfferParallel, WorkLine, WorkSay } from './Live'
 import { topbarItems } from './topbar'
 import { useTopbarFit } from './TopbarFit'
 import { BranchChip, FolderChip, WorkIn } from './WorkIn'
@@ -501,20 +501,20 @@ function Announcer({ agent }) {
   const m = liveMessage({ running, notice: agent.notice, waiting, failed: failMsg, title: agent.active?.title })
   return (
     <>
-      <div className="fl-sr" role="status" aria-live="polite" aria-atomic="true">{m.urgent ? '' : m.text || done}</div>
+      <div className="fl-sr" role="status" aria-live="polite" aria-atomic="true">{m.urgent || running ? '' : done}</div>
       <div className="fl-sr" role="alert" aria-live="assertive" aria-atomic="true">{m.urgent ? m.text : ''}</div>
     </>
   )
 }
 
-// Escape in the detail of an open row closes it and puts focus back on its trigger.
+// Escape in the detail of an open row closes it (the nearest open trigger above it) and puts focus back on that trigger.
 const escapeRow = (e) => {
   if (e.key !== 'Escape') return
-  const trigger = e.target.closest?.('.fl-detail')?.parentElement?.parentElement?.previousElementSibling
-  if (trigger?.getAttribute?.('aria-expanded') !== 'true') return
-  e.stopPropagation()
+  let trigger = null
+  for (let up = e.target.closest?.('.fl-detail'); up && !trigger; up = up.parentElement) trigger = up.querySelector(':scope > [aria-expanded="true"]')
+  if (!trigger) return
   trigger.click()
-  trigger.focus()
+  requestAnimationFrame(() => trigger.focus())
 }
 
 function Thread({ agent, onOpen, onPaste }) {
@@ -524,7 +524,7 @@ function Thread({ agent, onOpen, onPaste }) {
   const links = usePlanLinks(agent.activeId, agent.goal?.checklist ?? [], busy, agent.rows)
   if (!agent.activeId) return null
   const waiting = agent.approvals.find((a) => !a.expired)
-  const all = turns(agent.rows)
+  const all = turns(agent.rows, busy)
   const on = { onOpen, onPaste, diffOf: diffsOf(agent), folder: agent.status.project }
   // The row under a message. Fork and Pin write to the saved thread: not in the demo, nor with the server not answering.
   // The message of a turn still running cannot be forked yet.
@@ -599,11 +599,15 @@ function Thread({ agent, onOpen, onPaste }) {
               const ask = live && !!waiting
               const alive = isLast && agent.working
               const lastGroup = inside.findLast((r) => r.kind === 'tools')
+              // Undo sits where Tab meets it in the order it is drawn: after the closed header, or as the first row of the open one.
+              const undo = files && !live ? <Button label="Undo" variant="ghost" size="sm" className="fl-undo" onClick={agent.onUndo} /> : null
+              const open = opened[key] === true
               return (
-                <>{lead}<div className={`fl-turnwrap${files && !live ? ' has-undo' : ''}`} key={key}>
-                  <Collapsible className="fl-turn" isOpen={opened[key] === true} onOpenChange={() => flip(key)} onKeyDown={escapeRow} trigger={
+                <>{lead}<div className={`fl-turnwrap${undo && !open ? ' has-undo' : ''}`} key={key}>
+                  <Collapsible className="fl-turn" isOpen={open} onOpenChange={() => flip(key)} onKeyDown={escapeRow} trigger={
                     <WorkLine rows={agent.rows} parts={calls} ask={ask} alive={alive} lost={isLast && agent.lost} busy={live} ms={turn.ms} />
                   }>
+                    {undo && open && <div className="fl-undo-row">{undo}</div>}
                     {inside.map((r) => r.kind === 'tools'
                       ? <Steps key={r.key} parts={r.parts} busy={live} alive={alive} stepOf={links.stepOf} plan={plan} ask={ask && r === lastGroup} run={turn.key} {...on} />
                       : <div key={r.key} className="fl-say" data-call={r.key}><Markdown density="compact">{r.text}</Markdown>{r.pinned && actions(r, r.text)}</div>)}
@@ -633,7 +637,8 @@ function Thread({ agent, onOpen, onPaste }) {
                       </Collapsible>
                     )}
                   </Collapsible>
-                  {files && !live && <Button label="Undo" variant="ghost" size="sm" className="fl-undo" onClick={agent.onUndo} />}
+                  {!open && undo}
+                  {isLast && <WorkSay rows={agent.rows} busy={live} />}
                 </div></>
               )
             })()}

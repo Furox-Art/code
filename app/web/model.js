@@ -574,8 +574,9 @@ export function plainText(markdown = '') {
     .trim()
 }
 
-// A turn is: what the person asked, the work, and the last answer.
-export function turns(rows) {
+// A turn is: what the person asked, the work, and the last answer. A turn that ended on a tool call (`live` false for
+// it) keeps the model's last words as its answer, so they stay in sight outside the closed container.
+export function turns(rows, live = true) {
   const out = []
   for (const row of rows) {
     if (row.role === 'user' || out.length === 0) out.push({ key: row.key, ask: row.role === 'user' ? row : null, work: [], answer: [] })
@@ -585,6 +586,8 @@ export function turns(rows) {
     while (t.work.length && t.work.at(-1).role === 'assistant') t.answer.unshift(t.work.pop())
     const end = t.answer.at(-1)?.at
     if (t.ask?.at && end) t.ms = end - t.ask.at
+    const i = t.answer.length || (live && t === out.at(-1)) ? -1 : t.work.findLastIndex((r) => r.role === 'assistant' && r.text?.trim() && !/^Interrupted: /.test(r.text))
+    if (i >= 0) t.answer.push(...t.work.splice(i, 1))
   }
   return out
 }
