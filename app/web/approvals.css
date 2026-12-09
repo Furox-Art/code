@@ -44,3 +44,4 @@ button.deny { background: transparent; color: var(--deny); border-color: var(--d
 .s20-approval-field { margin: 6px 0; }
 .s20-approval-cwd { font-family: var(--mono); font-size: 0.8125rem; }
 .s20-approval-risk { font-size: 0.8125rem; }
+.s20-approval-what { font-size: 1rem; line-height: 1.4; margin: 4px 0 10px; }

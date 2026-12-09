@@ -74,8 +74,9 @@ describe('approval page', () => {
     waiting = [card('c', { command: 'rm -rf build && curl https://x.test', description: 'Clean and fetch', cwd: '/Users/me/proj' })]
     await tick()
     const t = text(list.children[0])
-    expect(t).toContain('What it wants to do\nClean and fetch')
-    expect(t).toContain('Where\n~/proj')
+    expect(t).toContain('Run a command?')
+    expect(t).toContain('Clean and fetch')
+    expect(t).toContain('In ~/proj')
     expect(t).toContain('Can delete files or stop programs.')
     expect(t).toContain('Can use the network.')
     expect(all(list.children[0], 'pre').length).toBe(1)

@@ -87,31 +87,49 @@ const S20_RISK = [
 ]
 const s20Home = (p) => p.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
 
+// A name a person reads: the tool's own name stays for tools this does not know (an MCP tool shows its server and action).
+const TOOL_TITLE = { Bash: 'Run a command?', Write: 'Create a file?', Edit: 'Change a file?', MultiEdit: 'Change a file?', NotebookEdit: 'Change a notebook?', WebFetch: 'Open a web page?', WebSearch: 'Search the web?' }
+function toolTitle(tool) {
+  const name = String(tool ?? 'unknown')
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(name)
+  return TOOL_TITLE[name] ?? (mcp ? `Use ${visible(mcp[1]).text}: ${visible(mcp[2]).text.replace(/_/g, ' ')}?` : visible(name).text)
+}
+const ORDER = ['description', 'command', 'cwd']
+
 function card(a) {
   const { tool, args, autopilot, aiLogin } = a.payload ?? {}
   const c = el('div', 'card')
   if (autopilot === true) describeAutopilot(c)
   else if (aiLogin) describeAiLogin(c)
   else if (tool === 'add_folder') describeFolder(c)
-  else c.append(el('strong', '', visible(String(tool ?? 'unknown')).text))
+  else c.append(el('strong', '', toolTitle(tool)))
   const a2 = args && typeof args === 'object' ? args : {}
   const host = { maps: 'maps.flisk.si', weather: 'open-meteo.com' }[/^(maps|weather)_/.exec(tool)?.[1]]
   if (host) c.append(el('div', 'warn', `Sends the values below over the internet to ${host}.`))
+  // What it wants to do, in the model's own words, comes first, right under the title.
+  if (typeof a2.description === 'string') {
+    const d = visible(a2.description)
+    c.append(el('div', 's20-approval-what', d.text))
+    if (d.notes.length > 0) c.append(el('div', 'warn', `Description: ${d.notes.join('; ')}`))
+  }
   if (typeof a2.command === 'string') for (const [re, hint] of S20_RISK) if (re.test(a2.command)) c.append(el('div', 'warn s20-approval-risk', hint))
   if (typeof a2.path === 'string') c.append(el('div', 'muted', `path: ${visible(a2.path).text}`))
   // Every other argument is shown in full, so nothing the person approves is hidden (a flag, a timeout, a second text).
-  for (const [key, value] of Object.entries(a2)) {
+  const entries = Object.entries(a2).sort(([x], [y]) => (ORDER.indexOf(x) + 1 || 9) - (ORDER.indexOf(y) + 1 || 9))
+  for (const [key, value] of entries) {
     const shownAsPath = key === 'path' && typeof value === 'string'
     const v = visible(typeof value === 'string' ? value : JSON.stringify(value, null, 2))
     const label = S20_LABEL[key] && typeof value === 'string' ? S20_LABEL[key] : visible(key).text
-    if ((key === 'description' || key === 'cwd') && typeof value === 'string') {
-      const f = el('div', 's20-approval-field')
-      f.append(el('div', 'muted', label))
-      const body = el('div', key === 'cwd' ? 's20-approval-cwd' : '', key === 'cwd' ? s20Home(v.text) : v.text)
-      if (key === 'cwd') body.title = v.text
-      f.append(body)
+    if (key === 'description' && typeof value === 'string') continue
+    if (key === 'cwd' && typeof value === 'string') {
+      const body = el('div', 'muted s20-approval-cwd', `In ${s20Home(v.text)}`)
+      body.title = v.text
       if (v.notes.length > 0) c.append(el('div', 'warn', `${label}: ${v.notes.join('; ')}`))
-      c.append(f)
+      c.append(body)
+      continue
+    }
+    if (/^timeout(_?ms)?$/i.test(key) && typeof value === 'number' && value > 0) {
+      c.append(el('div', 'muted', `Time limit: ${value >= 1000 ? `${Math.round(value / 1000)} s` : `${value} ms`}`))
       continue
     }
     // The path has its own line above; it still gets the warning when it carries a hidden character.
