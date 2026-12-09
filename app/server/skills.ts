@@ -27,8 +27,8 @@ export interface Skills {
 
 const REPO = 'flisk-sh/flisk-skills'
 // Moving the pin is a code change, so new remote text is seen by a person before the app offers it.
-// v+workflow-authoring: every install can load /workflow-authoring from here.
-const COMMIT = 'a0452e9d331a8a39506cea468662a66aac92429e'
+// v+workflow-authoring, loop, simplify, code-review, debugging, tdd, commit (flisk-skills PR #69): every install can load them from here.
+const COMMIT = 'e734439258ac06a23a5318ffe1df7386eab1dfb8'
 export const REMOTE_SOURCE = `${REPO}@${COMMIT.slice(0, 7)}`
 const RAW = `https://raw.githubusercontent.com/${REPO}/${COMMIT}`
 const REMOTE_MAX_BYTES = 20_000
