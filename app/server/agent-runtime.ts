@@ -403,12 +403,9 @@ export class TaskAgent implements AgentSession {
       if (this.goal) this.goal = { ...this.goal, checklist: this.goal.checklist.map(({ active: _, ...item }) => item) }
       this.keep()
       try {
-        const finished = await this.runOnce()
-        // A turn that finished cleanly ended its step in progress: show it done, not stuck mid-way.
-        if (finished && this.goal?.checklist.some((i) => i.active)) {
-          this.goal = { ...this.goal, checklist: this.goal.checklist.map(({ active, ...item }) => (active ? { ...item, done: true } : item)) }
-        }
-        return finished
+        // A step is done only when the agent's own list says so. A turn often ends mid-step, to ask the person something:
+        // ticking that step here showed work as finished that was not, and counted it in "N of M done".
+        return await this.runOnce()
       } catch (err) {
         const e = err as { code?: unknown; name?: string; hint?: unknown; kind?: unknown; status?: unknown }
         // With no key nothing ran, and the caller takes the message back. The cause stays in the row: the page's notice is gone after the next message.

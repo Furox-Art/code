@@ -445,7 +445,8 @@ function threadRows(rows) {
     if (out.at(-1)?.kind !== 'tools') out.push({ kind: 'tools', key: row.key, parts: [] })
     const { parts } = out.at(-1)
     if (row.kind === 'group') parts.push(...toolCalls(row.items, row.verb))
-    else if (parts.at(-1)?.agents?.[0].batch === row.batch) parts.at(-1).agents.push(row)
+    // Only a batch of subagents takes the next one: a plain call before it has no `agents` to join.
+    else if (parts.at(-1)?.agents && parts.at(-1).agents[0].batch === row.batch) parts.at(-1).agents.push(row)
     else parts.push({ key: row.key, agents: [row] })
   }
   return out

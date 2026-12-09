@@ -31,11 +31,12 @@ const Line = ({ verb, text, call }) => (
 // One look for the state of a subagent or command, here and in the Background tasks panel.
 export const DOT = { running: 'accent', done: 'success', failed: 'error', 'no-result': 'neutral' }
 const MARKS = { done: [CheckIcon, 'success', 'Done'], failed: [XMarkIcon, 'error', 'Failed'], 'no-result': [MinusIcon, 'secondary', 'No result'], 'timed-out': [MinusIcon, 'warning', 'Timed out'], interrupted: [MinusIcon, 'warning', 'Interrupted'] }
+// Every state icon sits in one 16px slot, centred, so the spinner (drawn smaller) lines up with the tick and the circle.
 export function Mark({ state }) {
-  if (state === 'running') return <Spinner size="sm" label="Running" isLabelHidden />
-  if (state === 'todo') return <svg className="fl-hollow" viewBox="0 0 16 16" role="img" aria-label="Not started"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeDasharray="2 2" /></svg>
+  if (state === 'running') return <span className="fl-slot"><Spinner size="sm" label="Running" isLabelHidden /></span>
+  if (state === 'todo') return <span className="fl-slot"><svg className="fl-hollow" viewBox="0 0 16 16" role="img" aria-label="Not started"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeDasharray="2 2" /></svg></span>
   const [icon, color, label] = MARKS[state]
-  return <Icon icon={icon} size="sm" color={color} label={label} />
+  return <span className="fl-slot"><Icon icon={icon} size="sm" color={color} label={label} /></span>
 }
 
 // How long it took, or that it still runs. A time the server never sent is not made up.
@@ -276,7 +277,8 @@ export function Checklist({ items, busy, counts }) {
   return (
     <ul className="fl-todo">
       {items.map((i, n) => (
-        <li key={i.id} className={i.done ? 'is-done' : n === current ? 'is-now' : ''}>
+        // The step the agent says it is on stays marked after the turn ends (it may be asking you something), without a spinner.
+        <li key={i.id} className={i.done ? 'is-done' : n === current || (current < 0 && i.active) ? 'is-now' : ''}>
           <Mark state={i.done ? 'done' : n === current ? 'running' : 'todo'} />
           <span>{i.label}</span>
           {counts?.[n] > 0 && <span className="fl-time">{plural(counts[n], 'action')}</span>}

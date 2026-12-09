@@ -710,6 +710,6 @@ describe.skipIf(!posix)('the thread contract', () => {
     expect(command.endedAt - command.at).toBeGreaterThanOrEqual(150)
     expect(rows.filter((m) => m.role === 'tool').every((m) => typeof m.at === 'number')).toBe(true)
     const { tasks } = (await (await a.api('/api/tasks')).json()) as { tasks: any[] }
-    expect(tasks.find((t) => t.id === id).goal.checklist).toEqual([{ id: '1', label: 'Read the code', done: true }, { id: '2', label: 'Write tests', done: false }])
+    expect(tasks.find((t) => t.id === id).goal.checklist).toEqual([{ id: '1', label: 'Read the code', done: false, active: true }, { id: '2', label: 'Write tests', done: false }])
   })
 })

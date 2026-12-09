@@ -344,6 +344,12 @@ nav[aria-label="Side navigation"] p, nav[aria-label="Side navigation"] .astryx-t
 .fl-todo { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
 .fl-todo li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .fl-todo li > :first-child { flex: none; }
+/* One 16px slot for every state icon (spinner, tick, dashed circle): the same column and the same centre on every row.
+   Plan and Progress rows put it on the label's first line, not halfway down a label that wraps. */
+.fl-slot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.fl-slot > * { flex: none; }
+.fl-todo li { align-items: flex-start; line-height: 20px; }
+.fl-todo li > .fl-slot { height: 20px; }
 .fl-todo li > i { box-sizing: border-box; width: 14px; height: 14px; margin: 0 1px; border: 1px dashed var(--color-text-secondary); border-radius: 50%; }
 .fl-todo li:not(.is-now) { color: var(--color-text-secondary); }
 .fl-todo li.is-done > :first-child { color: var(--color-text-secondary); }

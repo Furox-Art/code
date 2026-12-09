@@ -79,7 +79,7 @@ describe('subagents fan-out for any provider', () => {
     )
     agent.append({ role: 'user', content: 'fix it' })
     await agent.run()
-    expect(agent.checklist()?.map((i) => [i.label, i.done])).toEqual([['Look', true], ['Fix', true]])
+    expect(agent.checklist()?.map((i) => [i.label, i.done])).toEqual([['Look', true], ['Fix', false]])
     expect(agent.messages.filter((m) => m.role === 'tool')).toHaveLength(0)
     rmSync(root, { recursive: true, force: true })
     rmSync(data, { recursive: true, force: true })
@@ -526,11 +526,11 @@ test('a to-do left in progress is not carried into the next turn', async () => {
   const agent = runtime.openSession('t-plan', 'ask', { text: 'job', checklist: [], verify: null, budget: { unit: 'steps', budget: { ceiling: 1, used: 0 } }, state: 'running', lastVerify: null })
   agent.append({ role: 'user', content: 'go' })
   await runtime.runTurn('t-plan')
-  // The turn finished, so the step it left in progress shows as done.
-  expect(agent.checklist()).toEqual([{ id: '1', label: 'Read the code', done: true }])
+  // The turn ended mid-step (it may be asking the person something): the step is not done, only the agent ticks it.
+  expect(agent.checklist()).toEqual([{ id: '1', label: 'Read the code', done: false, active: true }])
   agent.append({ role: 'user', content: 'something else' })
   await runtime.runTurn('t-plan')
-  expect(agent.checklist()).toEqual([{ id: '1', label: 'Read the code', done: true }])
+  expect(agent.checklist()).toEqual([{ id: '1', label: 'Read the code', done: false }])
 })
 
 test('a thread comes back after a restart and resumes the same Claude session (ADR-131)', async () => {
