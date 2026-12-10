@@ -5,6 +5,10 @@ one-time launch link from its output and loads it in the window. The approvals p
 centre of the window while something is waiting. It is a separate native view with its own webview, so the chat page
 cannot reach it.
 
+**Download the latest release**: [Flisk-Code-macOS.zip](https://github.com/flisk-sh/code/releases/latest/download/Flisk-Code-macOS.zip). Unzip, drag to /Applications, then run `xattr -dr com.apple.quarantine "/Applications/Flisk Code.app"` once to clear the quarantine flag.
+
+**Or build it yourself**:
+
     ./mac/build.sh && open "mac/build/Flisk Code.app"     # dev build: needs swiftc and Bun; runs this checkout
 
 Drag the app to /Applications to keep it. `./mac/build.sh --release` builds a universal app (Apple Silicon and Intel)

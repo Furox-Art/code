@@ -17,6 +17,14 @@ git clone https://github.com/flisk-sh/code flisk-code && cd flisk-code && bun bi
 
 The Mac app is a window around the same local server, with flisk-code compiled in — no Bun and no repo needed once it is built.
 
+**Download the latest release** (macOS 13+): [Flisk-Code-macOS.zip](https://github.com/flisk-sh/code/releases/latest/download/Flisk-Code-macOS.zip). Unzip, drag **Flisk Code.app** to Applications, then run this once to clear the quarantine flag (Apple has not notarized the build):
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Flisk Code.app"
+```
+
+**Or build it yourself** (needs Xcode command-line tools and Bun):
+
 ```sh
 git clone https://github.com/flisk-sh/code flisk-code && cd flisk-code
 ./mac/build.sh --release          # builds "mac/build/Flisk Code.app" and "mac/build/Flisk-Code-macOS.zip"
@@ -24,12 +32,6 @@ open "mac/build/Flisk Code.app"
 ```
 
 Drag **Flisk Code.app** onto Applications to keep it, or keep `Flisk-Code-macOS.zip` to hand the app to someone else.
-
-The build is ad-hoc signed. The first time macOS may hold it back: right-click the app, choose **Open**, then **Open** again. After a download you can clear the flag instead:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/Flisk Code.app"
-```
 
 To sign and notarize a build you give away, set `FLISK_CODE_SIGN_IDENTITY` for the build and run `mac/notarize.sh` ([details](mac/README.md)).
 
