@@ -108,6 +108,8 @@ import {
   StopCircleIcon,
 } from '@heroicons/react/24/outline'
 import { useAgent, openApprovals, DEMO } from './agent'
+// When a card appears, the thread's last rows move up above the native card instead of under it. Stable, so it runs once.
+const toRoom = (e) => e?.scrollIntoView({ block: 'end' })
 import { addFiles, imagesOf, withFiles, MESSAGE_LIMIT } from './attach'
 import { ComposerImages, MessageBody } from './ImageViews'
 import { splitAttached, visionNote } from './images'
@@ -682,7 +684,7 @@ function Thread({ agent, onOpen, onPaste }) {
           <div className="s20-waiting-cmd"><CodeBlock code={waiting.summary} isWrapped maxHeight={160} size="sm" width="100%" /></div>
           {openApprovals && <HStack><Button label="Open approvals" variant="secondary" size="sm" onClick={openApprovals} /></HStack>}
           {/* The Mac app draws the card in a native view over the bottom of the thread (ADR-105): keep room under the last row so nothing stays covered. */}
-          {openApprovals && <div className="s20-approval-room" aria-hidden="true" />}
+          {openApprovals && <div className="s20-approval-room" aria-hidden="true" ref={toRoom} />}
         </VStack>
       ) : null}
     </ChatMessageList>

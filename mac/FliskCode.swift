@@ -168,6 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       let size = content.bounds.size
       let width = min(680, size.width - 32)
       view.frame = NSRect(x: (size.width - width) / 2, y: 128, width: width, height: min(CGFloat(h), size.height - 200))
+      // Only a number goes to the chat page: the room it keeps under the thread, so the card covers no row.
+      self.web?.evaluateJavaScript("document.documentElement.style.setProperty('--fl-approval-room', '\(Int(view.frame.height))px')")
       view.isHidden = false
     }
   }
