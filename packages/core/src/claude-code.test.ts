@@ -73,7 +73,7 @@ describe('what runs', () => {
     expect(imagesSupported(undefined)).toBe(false)
   })
   test('commits and pull requests are labelled Flisk Code', () => {
-    expect(hookSettings(1).attribution).toEqual({ commit: '🩷 Made with Flisk Code: https://github.com/flisk-sh/code\n\nCo-Authored-By: Flisk Code <noreply@flisk.si>', pr: '🩷 Generated with [Flisk Code](https://github.com/flisk-sh/code)' })
+    expect(hookSettings(1).attribution).toEqual({ commit: '🩷 Made with Flisk Code: https://github.com/flisk-sh/code\n\nCo-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>', pr: '🩷 Generated with [Flisk Code](https://github.com/flisk-sh/code)' })
   })
   test('attribution off adds nothing, in Claude Code settings and in the instructions', () => {
     expect(hookSettings(1, false).attribution).toEqual({ commit: '', pr: '' })
@@ -242,7 +242,7 @@ test('claude is told to sign the commits it makes', () => {
   const args = claudeArgs({ model: 'sonnet', settingsPath: 's.json', sessionId: 'id', resume: false })
   const said = args[args.indexOf('--append-system-prompt') + 1]!
   expect(said).toContain('Co-Authored-By: Claude Sonnet <noreply@anthropic.com>')
-  expect(said).toContain('Co-Authored-By: Flisk Code <noreply@flisk.si>')
+  expect(said).toContain('Co-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>')
 })
 
 test('the three footers and the constants', () => {
@@ -251,7 +251,7 @@ test('the three footers and the constants', () => {
   expect(GENERATED_LINE).toBe('🩷 Generated with [Flisk Code](https://github.com/flisk-sh/code)')
   const said = attribution('sonnet')
   // Commit: footer line, blank line, then the trailers last.
-  expect(said).toContain(`${COMMIT_LINE}\n\nCo-Authored-By: Claude Sonnet <noreply@anthropic.com>\nCo-Authored-By: Flisk Code <noreply@flisk.si>\n`)
+  expect(said).toContain(`${COMMIT_LINE}\n\nCo-Authored-By: Claude Sonnet <noreply@anthropic.com>\nCo-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>\n`)
   // Pull requests, issues and comments all end with the generated line.
   for (const cmd of ['gh pr create', 'gh issue create', 'gh issue comment', 'gh pr comment', 'gh pr review']) expect(said).toContain(cmd)
   expect(said).toContain(`: ${GENERATED_LINE}`)
