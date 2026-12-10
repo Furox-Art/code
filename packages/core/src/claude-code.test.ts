@@ -73,7 +73,7 @@ describe('what runs', () => {
     expect(imagesSupported(undefined)).toBe(false)
   })
   test('commits and pull requests are labelled Flisk Code', () => {
-    expect(hookSettings(1).attribution).toEqual({ commit: '>_ Made with Flisk Code: https://github.com/flisk-sh/code\n\nCo-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>', pr: '<img src="https://avatars.githubusercontent.com/in/6151444?s=40" width="16" height="16" alt="Flisk Code"> Generated with [Flisk Code](https://github.com/flisk-sh/code)' })
+    expect(hookSettings(1).attribution).toEqual({ commit: '>_ Made with Flisk Code: https://github.com/flisk-sh/code\n\nCo-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>', pr: '<img src="https://avatars.githubusercontent.com/in/6151444?s=40" width="16" height="16" alt="Flisk Code"> Made with [Flisk Code](https://github.com/flisk-sh/code)' })
   })
   test('attribution off adds nothing, in Claude Code settings and in the instructions', () => {
     expect(hookSettings(1, false).attribution).toEqual({ commit: '', pr: '' })
@@ -248,7 +248,7 @@ test('claude is told to sign the commits it makes', () => {
 test('the three footers and the constants', () => {
   expect([EMOJI, LINK]).toEqual(['>_', 'https://github.com/flisk-sh/code'])
   expect(COMMIT_LINE).toBe('>_ Made with Flisk Code: https://github.com/flisk-sh/code')
-  expect(GENERATED_LINE).toBe('<img src="https://avatars.githubusercontent.com/in/6151444?s=40" width="16" height="16" alt="Flisk Code"> Generated with [Flisk Code](https://github.com/flisk-sh/code)')
+  expect(GENERATED_LINE).toBe('<img src="https://avatars.githubusercontent.com/in/6151444?s=40" width="16" height="16" alt="Flisk Code"> Made with [Flisk Code](https://github.com/flisk-sh/code)')
   const said = attribution('sonnet')
   // Commit: footer line, blank line, then the trailers last.
   expect(said).toContain(`${COMMIT_LINE}\n\nCo-Authored-By: Claude Sonnet <noreply@anthropic.com>\nCo-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>\n`)

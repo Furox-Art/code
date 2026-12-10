@@ -125,7 +125,7 @@ export const EMOJI = '>_'
 export const LOGO = '<img src="https://avatars.githubusercontent.com/in/6151444?s=40" width="16" height="16" alt="Flisk Code">'
 export const LINK = 'https://github.com/flisk-sh/code'
 export const COMMIT_LINE = `${EMOJI} Made with Flisk Code: ${LINK}`
-export const GENERATED_LINE = `${LOGO} Generated with [Flisk Code](${LINK})`
+export const GENERATED_LINE = `${LOGO} Made with [Flisk Code](${LINK})`
 const FLISK_TRAILER = 'Co-Authored-By: flisk-code[bot] <367425168+flisk-code[bot]@users.noreply.github.com>'
 
 // Added to Claude's instructions, so text made here says who wrote it. With `on` false it says to add nothing.
