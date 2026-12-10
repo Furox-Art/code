@@ -4,6 +4,36 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CLAUDE_MODELS, DEFAULT_PRE_PROMPT, defaultSettings, listModels, loadSettings, prePromptOf, PRE_PROMPT_MAX, PRESETS, saveSettings, validateProvider, validateSettings } from './provider-settings'
 
+const COLUMN_LABEL: Record<string, string> = {
+  flisk: 'Flisk inference',
+  'opencode-go': 'OpenCode Go',
+  nexus: 'Nexus (Fireworks)',
+  'claude-local': 'Claude (this computer)',
+}
+
+describe('test-matrix.md covers every provider in the picker', () => {
+  const matrixPath = join(import.meta.dir, '../../docs/test-matrix.md')
+  const matrix = readFileSync(matrixPath, 'utf8')
+  const sections = matrix.split(/^## /m)
+  const providerSection = sections.find((s) => s.startsWith('Thread and right panel'))
+  const headerLine = providerSection?.split('\n').find((l) => l.startsWith('| Check')) ?? ''
+
+  for (const preset of PRESETS) {
+    test(`${preset.label} has a column`, () => {
+      const label = COLUMN_LABEL[preset.id] ?? preset.label
+      expect(headerLine).toContain(label)
+    })
+  }
+
+  test('connector table has the same provider columns', () => {
+    const connectorSection = sections.find((s) => s.startsWith('Connectors'))
+    const connectorHeader = connectorSection?.split('\n').find((l) => l.startsWith('| Connector')) ?? ''
+    const providerColumns = headerLine.split('|').filter((c) => c.trim()).slice(1)
+    const connectorColumns = connectorHeader.split('|').filter((c) => c.trim()).slice(1)
+    expect(connectorColumns).toEqual(providerColumns)
+  })
+})
+
 const base = defaultSettings()
 
 describe('validateProvider', () => {
